@@ -50,6 +50,14 @@ class Validator(unittest.TestCase):
         d = copy.deepcopy(EXAMPLE); item(d, "PROC-01")["evidence"][0]["date"] = "15/11/2026"
         self.assertTrue(any("AAAA-MM-GG" in e for e in va.validate(d)))
 
+    def test_partial_dates_accepted_but_not_invalid_ones(self):
+        for ok in ("2026", "2026-01", "2026-01-31"):
+            d = copy.deepcopy(EXAMPLE); item(d, "PROC-01")["evidence"][0]["date"] = ok
+            self.assertEqual(va.validate(d), [], ok)
+        for bad in ("2026-13", "2026-00", "2026-01-32", "26-01", "gennaio 2026", ""):
+            d = copy.deepcopy(EXAMPLE); item(d, "PROC-01")["evidence"][0]["date"] = bad
+            self.assertTrue(any("AAAA-MM-GG" in e for e in va.validate(d)), bad)
+
     def test_bool_level_rejected(self):
         d = copy.deepcopy(EXAMPLE); item(d, "PROC-01")["level"] = True
         self.assertTrue(any("fuori scala" in e for e in va.validate(d)))

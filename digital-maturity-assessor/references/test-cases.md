@@ -1,4 +1,6 @@
-# Casi di prova (scenari da eseguire con un agente)
+# Casi di prova
+
+**Stato:** scenari 1-7 eseguiti una volta con un agente, vedi [eval-results.md](eval-results.md); lo scenario 8 è coperto dai test del validatore. Le regole 3(a)-(c) di SKILL.md sono state aggiunte dopo l'esecuzione e non sono ancora state riprovate con un agente.
 
 Da eseguire con dati sintetici dichiarati tali. Il validatore verifica la forma dell'output, non la qualità del giudizio: la qualità richiede revisione umana. Esiti da registrare per ogni caso: PASS, FAIL, NON TESTABILE, con evidenza.
 

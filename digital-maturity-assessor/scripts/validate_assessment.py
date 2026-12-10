@@ -10,7 +10,7 @@ import json, math, re, sys
 DIMENSIONS = {"processi", "tecnologia", "dati", "persone", "governance"}
 STATUSES = {"VERIFICATO", "DICHIARATO", "IPOTESI", "MANCANTE"}
 TYPES = {"autovalutazione", "audit"}
-DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$")  # AAAA, AAAA-MM o AAAA-MM-GG: la precisione dichiarata non si completa
 
 
 def _is_int(v):
@@ -46,7 +46,7 @@ def validate(doc):
         ev = it.get("evidence") or []
         for e in ev:
             if not e.get("source") or not DATE.match(str(e.get("date", ""))):
-                errs.append(f"{tag}: ogni evidenza richiede source e date AAAA-MM-GG")
+                errs.append(f"{tag}: ogni evidenza richiede source e date (AAAA, AAAA-MM o AAAA-MM-GG)")
         level = it.get("level")
         if level is not None:
             if not _is_int(level) or not lo <= level <= hi:
