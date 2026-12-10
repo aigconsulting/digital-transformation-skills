@@ -166,6 +166,24 @@ class Validator(unittest.TestCase):
         ini(self.d, "INI-01")["milestones"][0]["status"] = "DECISIONE_APPROVATA"
         self.has("non è DECISIONE_APPROVATA")
 
+    def test_priority_before_prerequisite_rejected(self):
+        ini(self.d, "INI-02")["priority"] = 1
+        ini(self.d, "INI-01")["priority"] = 2
+        self.has("prerequisito")
+
+    def test_priority_equal_to_prerequisite_allowed(self):
+        ini(self.d, "INI-02")["priority"] = 1
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_priority_order_ignored_when_prerequisite_priority_null(self):
+        ini(self.d, "INI-01")["priority"] = None; ini(self.d, "INI-01")["priority_basis"] = None
+        ini(self.d, "INI-02")["priority"] = 1
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_priority_before_second_prerequisite_rejected(self):
+        ini(self.d, "INI-04")["priority"] = 1  # dipende da INI-01 (1) e INI-03 (3)
+        self.has("INI-04: priority 1 precede")
+
     def test_bool_priority_rejected(self):
         ini(self.d, "INI-01")["priority"] = True
         self.has("priority")

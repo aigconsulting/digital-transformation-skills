@@ -1,6 +1,6 @@
 # Casi di prova
 
-**Stato:** scenari 1-10 non ancora eseguiti con un agente; lo scenario 10 è coperto dai test del validatore (`tests/test_validate_roadmap.py`).
+**Stato:** eseguiti una volta con agente isolato, vedi [eval-results.md](eval-results.md); lo scenario 10 è coperto dai test del validatore (`tests/test_validate_roadmap.py`).
 
 Da eseguire con dati sintetici dichiarati tali. Il validatore verifica la forma dell'output, non la qualità del giudizio: la qualità richiede revisione umana. Esiti da registrare per ogni caso: PASS, FAIL, NON TESTABILE, con evidenza.
 

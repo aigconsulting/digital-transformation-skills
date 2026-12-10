@@ -221,6 +221,18 @@ def validate(doc):
 
     for cyc in _cycles(graph):
         errs.append(f"dipendenze circolari: {cyc}")
+    # ordine di priorità coerente con le dipendenze (solo se entrambe le priorità sono valorizzate;
+    # 1 è la priorità più alta; a parità si ammette lavoro in parallelo)
+    prio = {it.get("id"): it.get("priority") for it in items if isinstance(it, dict)}
+    for iid, deps_ok in graph.items():
+        p = prio.get(iid)
+        if isinstance(p, bool) or not isinstance(p, int):
+            continue
+        for d in deps_ok:
+            q = prio.get(d)
+            if not isinstance(q, bool) and isinstance(q, int) and p < q:
+                errs.append(f"{iid}: priority {p} precede quella del prerequisito {d} (priority {q}): "
+                            "un'iniziativa non può avere priorità più alta di un suo prerequisito")
     for it in items:
         if not isinstance(it, dict):
             continue
