@@ -1,0 +1,3 @@
+# Contratto di assessment digitale
+
+Dimensioni: processi, tecnologia, dati, persone, governance. Per ciascuna: ID, evidenza, fonte/data, scala e criterio espliciti, livello (null se ignoto), gap, target proposto, verifica e dipendenze. Non aggregare livelli senza pesi e regole approvati. KPI: definizione, numeratore/denominatore, periodo, fonte e baseline; target separati. Esempio conserve: misurare scarti per lotto e tempo di fermo prima di proporre MES; collegare requisiti di tracciabilità e integrazione ERP, non presupporre il fornitore. Valutare accessibilità, sicurezza e protezione dati senza attestare conformità. Riferimento da verificare: https://digital-strategy.ec.europa.eu/.
