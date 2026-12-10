@@ -16,6 +16,7 @@ jobs:
         run: |
           python3 digital-maturity-assessor/scripts/validate_assessment.py digital-maturity-assessor/references/example-assessment.json
           python3 digital-roadmap-designer/scripts/validate_roadmap.py digital-roadmap-designer/references/example-roadmap.json
+          python3 digital-adoption-reviewer/scripts/validate_adoption.py digital-adoption-reviewer/references/example-adoption.json
       - name: Vocabolario di stati (skills-core, commit fissato)
         uses: actions/checkout@v4
         with:
