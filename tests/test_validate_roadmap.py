@@ -188,6 +188,40 @@ class Validator(unittest.TestCase):
         ini(self.d, "INI-01")["priority"] = True
         self.has("priority")
 
+    def test_null_acceptance_and_verification_ok_for_missing(self):
+        i = ini(self.d, "INI-05")
+        i["acceptance_criteria"] = None; i["verification"] = None
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_null_acceptance_and_verification_ok_for_declared(self):
+        i = ini(self.d, "INI-02")
+        i["status"] = "DICHIARATO"; i["acceptance_criteria"] = None; i["verification"] = None
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_null_acceptance_rejected_for_proposed(self):
+        ini(self.d, "INI-01")["acceptance_criteria"] = None
+        self.has("acceptance_criteria mancanti")
+
+    def test_null_verification_rejected_for_proposed(self):
+        ini(self.d, "INI-01")["verification"] = None
+        self.has("verifica mancante")
+
+    def test_empty_acceptance_list_rejected_even_for_missing(self):
+        ini(self.d, "INI-05")["acceptance_criteria"] = []
+        self.has("acceptance_criteria")
+
+    def test_placeholder_acceptance_rejected_even_for_missing(self):
+        ini(self.d, "INI-05")["acceptance_criteria"] = ["da definire"]
+        self.has("acceptance_criteria")
+
+    def test_placeholder_verification_rejected(self):
+        ini(self.d, "INI-05")["verification"] = "TBD"
+        self.has("verification")
+
+    def test_absent_keys_rejected_for_proposed(self):
+        del ini(self.d, "INI-01")["acceptance_criteria"]
+        self.has("acceptance_criteria mancanti")
+
 
 if __name__ == "__main__":
     unittest.main()

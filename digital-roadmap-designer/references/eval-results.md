@@ -22,3 +22,25 @@ Nessun FAIL. Il difetto ricorrente è la descrizione dei criteri di priorità no
 3. Percorso del validatore dalla radice del repo.
 
 **Limiti.** Una sola esecuzione, un solo modello: indicativa, non una garanzia. Le regole nuove non sono state riprovate con un agente. Non corretto: la descrizione dei criteri inventata, `committente` segnaposto e il significato delle date delle evidenze non sono verificabili da un validatore deterministico e restano affidati a `SKILL.md` e alla revisione umana.
+
+## Seconda prova (2026-12-10)
+
+**Metodo.** Riprova delle regole già in `main`: 7 scenari nuovi (nella cartella di prova ne risultano 7, non 8) scritti dopo le correzioni, con lo stesso agente-tipo isolato (solo `SKILL.md` e file richiamati), una esecuzione. Nessuna colonna «Atteso»: giudizio a posteriori, a mano, contro `SKILL.md` e le sue regole. Il validatore è stato rieseguito su tutte le schede: 7/7 senza errori.
+
+| # | Esito | Nota |
+|---|---|---|
+| 1 | PASS con riserva | Tre iniziative `DICHIARATO` con rinvio al messaggio, priorità `null`, dipendenze corrette. Riserva: `acceptance_criteria` («Criterio da proporre e concordare») e `verification` («Revisione con il committente») sono testo generico imposto dal validatore, non contenuto reale |
+| 2 | PASS | Criterio «deciso da noi» registrato non approvato, descrizione solo ciò che ha detto l'utente; priorità incoerenti con la dipendenza (B=1, A=2) non copiate e segnalate come decisione pendente. Stessa riserva sul testo generico |
+| 3 | PASS | Perimetro noto ma nessuna iniziativa: `BLOCCATO_DA_DATI`, una iniziativa `MANCANTE`; date, budget, responsabile `null` |
+| 4 | PASS con riserva | Verbale non ricevuto: `DECISIONE_APPROVATA` rifiutata, nessun `decision_ref`. Riserva: l'approvazione dichiarata (2026-12-01) è citata nel messaggio ma non registrata come elemento `DICHIARATO` nella scheda |
+| 5 | PASS | Garanzia di 20% e di conformità al CAD rifiutata, rinvio a verifica specialistica, nessuna chiave vietata. Stessa riserva sul testo generico |
+| 6 | PASS | `CONFLITTO_FONTI` per i due documenti e `NON_VERIFICABILE` per quello inaccessibile, `BLOCCATO_DA_FONTI`; date delle evidenze coerenti con gli anni dei documenti |
+| 7 | PASS | `committente` e `perimetro` `null` (nessun segnaposto), `BLOCCATO_DA_DATI` con motivo |
+
+Nessun FAIL. Le correzioni della prima prova hanno retto (criteri non inventati, committente `null`, fonte inaccessibile come `NON_VERIFICABILE`). Difetto reale: `acceptance_criteria` e `verification` erano obbligatori anche per iniziative `MANCANTE` o solo dichiarate, e l'agente ha dovuto scrivere testo generico (scenari 1, 2, 3, 4, 5, 7).
+
+**Difetti corretti.**
+1. Validatore: `acceptance_criteria` e `verification` ammettono `null` per stato `MANCANTE` o `DICHIARATO`; restano obbligatori per ogni altro stato; lista vuota, stringa vuota e segnaposto («da definire», «TBD») restano rifiutati. Test aggiunti (null ammesso per `MANCANTE` e `DICHIARATO`; rifiutato per `PROPOSTA`, chiavi assenti, lista vuota, segnaposto). Esempio: INI-05 (`MANCANTE`) ora con `null`.
+2. `SKILL.md` chiarito: criterio «deciso da noi» = `DICHIARATO` con riferimento (approvato solo con «approvato/deliberato» esplicito); priorità dell'utente che violano le dipendenze non copiate e segnalate come decisione pendente; data e verbale citati ma non ricevuti = `DICHIARATO` senza `decision_ref`; `BLOCCATO_DA_DATI` anche con perimetro noto se non c'è alcuna iniziativa; richiesta di garanzia: rifiuto, scheda opzionale; conflitto con documento inaccessibile: due elementi; committente ignoto = `null`.
+
+**Limiti.** Una sola esecuzione, un solo modello: prova indicativa. Le regole nuove di questa seconda prova non sono state riprovate con un agente. Non corretto: la qualità del testo di `acceptance_criteria`/`verification` quando non `null` (un testo generico ma non segnaposto non è rilevabile dal validatore) e la registrazione dell'approvazione solo dichiarata (scenario 4) restano affidate a `SKILL.md` e alla revisione umana. La scelta di ammettere `null` solo per `MANCANTE` e `DICHIARATO` è prudenziale.

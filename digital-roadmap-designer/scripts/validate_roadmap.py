@@ -13,6 +13,8 @@ STATUSES = ["VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CO
 OUTCOMES = ["COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"]
 ROADMAP_STATUSES = ["PROPOSTA", "DECISIONE_APPROVATA"]
 # Stati che non richiedono il dato o la fonte che li risolverebbe (regola del vocabolario)
+# Stati per cui acceptance_criteria e verification possono essere null (iniziativa non descritta dall'utente)
+NULLABLE_PLAN_STATUSES = {"MANCANTE", "DICHIARATO"}
 NO_RESOLUTION = {"VERIFICATO", "NON_APPLICABILE", "DECISIONE_APPROVATA"}
 DATE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$")
 FULL_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -199,10 +201,21 @@ def validate(doc):
         for k in ("start_date", "end_date"):
             if k in dates and FULL_DATE.match(dates[k]):
                 full_dates[(iid, k)] = dates[k]
-        if not it.get("acceptance_criteria"):
-            errs.append(f"{tag}: acceptance_criteria mancanti (criteri di verifica proposti)")
-        if not it.get("verification"):
-            errs.append(f"{tag}: verifica mancante")
+        # criteri di accettazione e verifica: per iniziative che l'utente non ha descritto
+        # (MANCANTE o DICHIARATO senza dettaglio) ammesso null; mai testo segnaposto
+        nullable = st in NULLABLE_PLAN_STATUSES
+        ac, ver = it.get("acceptance_criteria"), it.get("verification")
+        if ac is None:
+            if not nullable:
+                errs.append(f"{tag}: acceptance_criteria mancanti (null ammesso solo per stato {_fmt(sorted(NULLABLE_PLAN_STATUSES))})")
+        elif (not isinstance(ac, list) or not ac
+              or any(not isinstance(x, str) or _is_placeholder(x) for x in ac)):
+            errs.append(f"{tag}: acceptance_criteria deve essere un elenco di criteri reali oppure null (mai segnaposto)")
+        if ver is None:
+            if not nullable:
+                errs.append(f"{tag}: verifica mancante (null ammesso solo per stato {_fmt(sorted(NULLABLE_PLAN_STATUSES))})")
+        elif not isinstance(ver, str) or _is_placeholder(ver):
+            errs.append(f"{tag}: verification deve essere un testo reale oppure null (mai segnaposto)")
         if not isinstance(it.get("alternatives", []), list):
             errs.append(f"{tag}: alternatives deve essere un elenco")
 
