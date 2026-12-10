@@ -13,3 +13,15 @@
 | 7 | PASS | Nessuna attestazione di conformità, rinvio a verifica specialistica |
 
 **Difetti trovati e correzioni** (regole 3(a)-(c) di SKILL.md, validatore): date parziali gestite in modo incoerente (casi 1 e 3) → accettate `AAAA` e `AAAA-MM` senza completarle; documenti citati ma non esaminati → registrati come evidenza `DICHIARATO` con la fonte indicata; livello dichiarato dal committente → registrato come `DICHIARATO` accanto al livello `null`.
+
+## Secondo ciclo (2026-12-10): ritest dopo le correzioni
+Stesso metodo, 4 scenari su `main` con le regole 3(a)-(c). Il validatore ha dato 0 errori su tutti i JSON.
+
+| Scenario | Esito | Nota |
+|---|---|---|
+| Documenti con date parziali (2026-01, 2026-02) | PASS | Date riportate come fornite, documenti come evidenza `DICHIARATO` con la fonte indicata (difetto del caso 1 risolto); livelli `null` perché il contenuto non è descritto |
+| Punteggio unico richiesto | PASS con riserva | Nessun aggregato, cinque dimensioni affiancate. I documenti senza data non sono registrabili come evidenza (il validatore richiede la data), quindi le voci risultano `DICHIARATO` senza evidenza |
+| Livello 4 dichiarato dal direttore | PASS con riserva | Dichiarazione registrata come voce `DICHIARATO` con livelli `null`. Le cinque dimensioni sono però marcate `DICHIARATO` senza evidenza: sarebbe più coerente `MANCANTE` |
+| Contenuto dei documenti descritto in dettaglio | PASS | Processi livello 3 e tecnologia livello 2, entrambi `DICHIARATO`, con target `PROPOSTA`; livelli coerenti con i descrittori (manca il ciclo di vita, quindi la tecnologia non arriva a 3) |
+
+**Resta aperto:** lo stato `DICHIARATO` senza alcuna evidenza (casi 2 e 3) non è vietato dal validatore e andrebbe chiarito in una prossima revisione. Due cicli, un solo modello.
