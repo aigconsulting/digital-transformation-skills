@@ -1,0 +1,30 @@
+{
+  "_nota": "Esempio SINTETICO: impresa fittizia, nessun dato reale.",
+  "committente": "Conserve Esempio S.r.l. (fittizia)",
+  "data_riferimento": "2026-12-01",
+  "scale": {"name": "Scala di lavoro", "version": "0.1", "min": 1, "max": 5, "approved": false},
+  "weights": null,
+  "aggregate": null,
+  "items": [
+    {"id": "PROC-01", "dimension": "processi", "assessment_type": "audit",
+     "evidence": [{"source": "Mappa processo di confezionamento v2", "date": "2026-11-15", "type": "documento"}],
+     "level": 3, "status": "VERIFICATO",
+     "gap": "Manca la misura degli scarti per lotto", "target": 4, "target_status": "PROPOSTA",
+     "verification": "Rilevazione scarti per lotto per tre mesi", "dependencies": ["DATI-01"]},
+    {"id": "TEC-01", "dimension": "tecnologia", "assessment_type": "autovalutazione",
+     "evidence": [{"source": "Elenco sistemi dichiarato dal responsabile IT", "date": "2026-11-20", "type": "dichiarazione"}],
+     "level": 2, "status": "DICHIARATO",
+     "gap": "Integrazione ERP manuale", "target": 3, "target_status": "PROPOSTA",
+     "verification": "Inventario con interfacce documentate", "dependencies": []},
+    {"id": "DATI-01", "dimension": "dati", "assessment_type": "audit",
+     "evidence": [], "level": null, "status": "MANCANTE",
+     "gap": "Nessun dato su tempi di fermo e scarti: richiedere estratti dei registri di produzione",
+     "verification": "Catalogo dei dati con titolari", "dependencies": []},
+    {"id": "PERS-01", "dimension": "persone", "assessment_type": "autovalutazione",
+     "evidence": [], "level": null, "status": "MANCANTE",
+     "gap": "Competenze non rilevate", "verification": "Rilevazione dei fabbisogni", "dependencies": []},
+    {"id": "GOV-01", "dimension": "governance", "assessment_type": "autovalutazione",
+     "evidence": [], "level": null, "status": "MANCANTE",
+     "gap": "Ruolo responsabile non identificato", "verification": "Atto di nomina", "dependencies": []}
+  ]
+}
