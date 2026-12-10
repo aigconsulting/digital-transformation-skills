@@ -10,7 +10,7 @@
 | Titolo e categoria | `utenti_attivi`, `processi_migrati`, `formazione`, `altro` |
 | Definizione | Come si conta (numeratore/denominatore se rilevante), oppure `null` |
 | Valore e unità | Numero >= 0 con unità, oppure `null` se non fornito; mai segnaposto né `0` inventato |
-| Periodo | `{"from","to"}` con precisione `AAAA`, `AAAA-MM` o `AAAA-MM-GG`, oppure `null` |
+| Periodo | `{"from","to"}` con precisione `AAAA`, `AAAA-MM` o `AAAA-MM-GG`, oppure `null`; `null` con un valore solo se `DICHIARATO` o `DA_CONFERMARE` (cifra senza periodo, esclusa da baseline e variazioni) |
 | Fonte | Da dove proviene il valore, oppure `null` |
 | Stato | VERIFICATO, DICHIARATO, DA_CONFERMARE, NON_VERIFICABILE, CONFLITTO_FONTI, IPOTESI, MANCANTE, NON_APPLICABILE |
 | Evidenze | Fonte, data, tipo, `examined` true/false |

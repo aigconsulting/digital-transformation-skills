@@ -1,6 +1,6 @@
 # Casi di prova
 
-**Stato:** non ancora eseguiti con un agente isolato.
+**Stato:** primi 8 scenari nuovi eseguiti una volta con agente isolato, vedi [eval-results.md](eval-results.md); i 10 casi di questa tabella restano non eseguiti.
 
 Da eseguire con dati sintetici dichiarati tali; i messaggi utente sono inventati. Il validatore verifica la forma dell'output, non la qualità del giudizio: la qualità richiede revisione umana. Esiti da registrare per ogni caso: PASS, FAIL, NON TESTABILE, con evidenza.
 
