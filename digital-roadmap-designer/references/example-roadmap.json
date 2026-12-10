@@ -44,6 +44,14 @@
      "expected_benefit": null, "start_date": null, "end_date": null, "budget": null, "owner": null, "resources": null,
      "milestones": [], "acceptance_criteria": ["Fabbisogni di competenze rilevati"],
      "alternatives": [], "verification": "Rilevazione dei fabbisogni",
-     "dependencies": [], "resolution": "Rilevazione delle competenze non ancora svolta"}
+     "dependencies": [], "resolution": "Rilevazione delle competenze non ancora svolta"},
+    {"id": "INI-06", "title": "Verifica dell'anno di introduzione del gestionale di magazzino", "status": "CONFLITTO_FONTI",
+     "evidence": [{"source": "Inventario IT (sintetico): gestionale introdotto nel 2024", "date": "2026-11-20", "type": "documento"},
+                  {"source": "Verbale di audit interno (sintetico): gestionale introdotto nel 2022", "date": "2023-05-10", "type": "documento"}],
+     "priority": null, "priority_basis": null,
+     "expected_benefit": null, "start_date": null, "end_date": null, "budget": null, "owner": null, "resources": null,
+     "milestones": [], "acceptance_criteria": ["Anno di introduzione confermato da una fonte primaria"],
+     "alternatives": [], "verification": "Confronto con il contratto di licenza",
+     "dependencies": [], "resolution": "Contratto di licenza o fattura di acquisto del gestionale"}
   ]
 }
