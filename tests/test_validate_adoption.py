@@ -110,8 +110,8 @@ class Validator(unittest.TestCase):
         i = self.ind("IND-05"); i["value"] = 0
         i["status"] = "DICHIARATO"; i["declared_ref"] = {"reference": "Messaggio (sintetico)", "date": "2026-11-30"}
         self.has("richiede unit")
-        self.has("richiede period")
         self.has("richiede source")
+        self.assertFalse(any("richiede period" in e for e in self.errs()))  # DICHIARATO: period null ammesso
 
     def test_value_with_missing_status_rejected(self):
         i = self.ind("IND-05"); i["value"] = 5; i["unit"] = "processi"
@@ -454,6 +454,52 @@ class Validator(unittest.TestCase):
                              "resolution": "Export degli accessi con periodo"}],
              "barriers": [], "actions": []}
         self.assertEqual(va.validate(d), [])
+
+    # cifra dichiarata senza periodo (eval-1): ammessa solo DICHIARATO/DA_CONFERMARE, esclusa da baseline
+    def _periodless(self, status):
+        i = self.ind("IND-05"); i["value"] = 400; i["unit"] = "utenti abilitati"; i["source"] = "Report citato (sintetico)"
+        i["status"] = status; i["declared_ref"] = {"reference": "Messaggio utente (sintetico)", "date": "2026-12-10"}
+        i["resolution"] = "Periodo di riferimento del conteggio"
+        return i
+
+    def test_periodless_value_dichiarato_ok(self):
+        self._periodless("DICHIARATO"); self.ok()
+
+    def test_periodless_value_da_confermare_ok(self):
+        self._periodless("DA_CONFERMARE"); self.ok()
+
+    def test_periodless_value_verificato_rejected(self):
+        i = self._periodless("VERIFICATO")
+        i["evidence"] = [{"source": "Export (sintetico)", "date": "2026-12-01", "type": "export_sistema", "examined": True}]
+        self.has("richiede period")
+
+    def test_periodless_value_still_requires_unit_and_source(self):
+        i = self._periodless("DICHIARATO"); i["unit"] = None; i["source"] = None
+        self.has("richiede unit"); self.has("richiede source")
+
+    def test_periodless_value_excluded_from_baseline(self):
+        i = self._periodless("DICHIARATO"); i["category"] = "utenti_attivi"; i["unit"] = "utenti"
+        self.ind("IND-01")["baseline_ref"] = "IND-05"
+        self.has("esclusa da baseline")
+
+    def test_periodless_current_value_cannot_have_baseline(self):
+        i = self.ind("IND-01"); i["period"] = None
+        self.has("esclusa da baseline")
+
+    def test_baseline_unit_mismatch_users_vs_percent_rejected(self):
+        # scenario 7: 100 utenti vs 5 %: nessun confronto
+        self.ind("IND-01")["unit"] = "%"; self.ind("IND-01")["value"] = 5
+        self.has("non omogenea")
+
+    def test_zero_baseline_allowed_absolute_comparison(self):
+        self.ind("IND-02")["value"] = 0
+        self.ok()
+
+    def test_conflict_with_unexamined_reports_and_null_perimeter_ok(self):
+        for e in self.ind("IND-04")["evidence"]:
+            e["examined"] = False
+        self.d["perimetro"] = None; self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self.ok()
 
 
 if __name__ == "__main__":

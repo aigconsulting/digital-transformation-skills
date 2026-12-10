@@ -15,6 +15,8 @@ REVIEW_STATUSES = ["PROPOSTA", "DECISIONE_APPROVATA"]
 # Stati ammessi per indicatori e barriere (PROPOSTA e DECISIONE_APPROVATA sono solo per azioni e scheda)
 OBSERVATION_STATUSES = [s for s in STATUSES if s not in ("PROPOSTA", "DECISIONE_APPROVATA")]
 VALUE_STATUSES = {"VERIFICATO", "DICHIARATO", "DA_CONFERMARE"}
+# Una cifra dichiarata senza periodo ha un posto strutturato (value con period null), ma non è mai VERIFICATO
+PERIODLESS_STATUSES = {"DICHIARATO", "DA_CONFERMARE"}
 NO_RESOLUTION = {"VERIFICATO", "NON_APPLICABILE", "DECISIONE_APPROVATA"}
 # Stati che impediscono l'esito COMPLETO
 INCOMPLETE = {"MANCANTE", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI"}
@@ -226,8 +228,9 @@ def validate(doc):
                     errs.append(f"{tag}: value valorizzato non ammesso con status {st}: ammessi {_fmt(sorted(VALUE_STATUSES))}; altrimenti null")
                 if not _real_text(unit):
                     errs.append(f"{tag}: value valorizzato richiede unit (unità di misura)")
-                if per is None:
-                    errs.append(f"{tag}: value valorizzato richiede period (periodo di riferimento)")
+                if per is None and st not in PERIODLESS_STATUSES:
+                    errs.append(f"{tag}: value valorizzato richiede period (periodo di riferimento); "
+                                "period null è ammesso solo per una cifra DICHIARATO o DA_CONFERMARE senza periodo indicato (mai VERIFICATO)")
                 if not _real_text(src):
                     errs.append(f"{tag}: value valorizzato richiede source (fonte del dato)")
         elif st == "VERIFICATO":
@@ -247,6 +250,8 @@ def validate(doc):
                 if base.get("value") is None or val is None:
                     errs.append(f"{tag}: baseline_ref {bref}: confronto ammesso solo se entrambi i valori sono forniti (altrimenti baseline_ref null)")
                 bp, cp = base.get("period"), per
+                if bp is None or cp is None:
+                    errs.append(f"{tag}: baseline_ref {bref}: una cifra senza periodo è esclusa da baseline e variazioni (entrambi i periodi richiesti; altrimenti baseline_ref null)")
                 if (isinstance(bp, dict) and isinstance(cp, dict) and DATE.match(str(bp.get("to", "")))
                         and DATE.match(str(cp.get("from", ""))) and _bounds(bp["to"], True) >= _bounds(cp["from"], False)):
                     errs.append(f"{tag}: il periodo della baseline {bref} deve terminare prima dell'inizio del periodo corrente")
