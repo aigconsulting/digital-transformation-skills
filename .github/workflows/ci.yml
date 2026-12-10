@@ -5,9 +5,24 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -v
+      - name: Validazione esempi
+        run: |
+          python3 digital-maturity-assessor/scripts/validate_assessment.py digital-maturity-assessor/references/example-assessment.json
+          python3 digital-roadmap-designer/scripts/validate_roadmap.py digital-roadmap-designer/references/example-roadmap.json
+      - name: Vocabolario di stati (skills-core, commit fissato)
+        uses: actions/checkout@v4
+        with:
+          repository: aigconsulting/skills-core
+          ref: d1000e8f1766a28cec2b114f346f600190d0692b
+          path: .skills-core
+      - name: Verifica vocabolario
+        run: |
+          mv .skills-core "$RUNNER_TEMP/skills-core"
+          python3 "$RUNNER_TEMP/skills-core/scripts/check_status_vocabulary.py" . --strict
