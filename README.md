@@ -1,11 +1,3 @@
 # Digital Transformation Skills
 
-Skill per progettare e governare percorsi di trasformazione digitale.
-
-## Struttura
-
-Ogni cartella contiene una skill autonoma con un file `SKILL.md` in formato Agent Skills, più eventuali script e asset di supporto.
-
-## Utilizzo
-
-Copiare la cartella della singola skill nella directory dei skill del proprio client, ad esempio `~/.claude/skills/`, `~/.config/opencode/skills/` o `.agents/skills/`.
+Cinque skill per assessment, processi, architettura, roadmap e adozione. Consultare gli SKILL.md e il [contratto comune](references/digital-contract.md). Non sostituisce audit specialistici. Validazione agentica e integrazione Lazio Innova da effettuare.
