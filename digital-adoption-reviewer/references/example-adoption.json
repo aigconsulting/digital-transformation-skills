@@ -1,0 +1,50 @@
+{
+  "_nota": "Esempio SINTETICO: impresa fittizia, nessun dato reale. I valori non forniti sono null.",
+  "committente": "Conserve Esempio S.r.l. (fittizia)",
+  "perimetro": "Stabilimento di confezionamento, gestionale di magazzino introdotto nel 2026 (sintetico)",
+  "data_riferimento": "2026-12-01",
+  "review_status": "PROPOSTA",
+  "decision_ref": null,
+  "outcome": "PARZIALE",
+  "outcome_reason": "Formazione non rilevata; il numero di processi migrati è solo dichiarato; due fonti discordano sul personale formato",
+  "pending_decisions": ["Approvazione della scheda e delle azioni proposte", "Indicazione della fonte primaria per i dati di formazione"],
+  "indicators": [
+    {"id": "IND-01", "title": "Utenti attivi mensili del gestionale", "category": "utenti_attivi",
+     "definition": "Utenti con almeno un accesso nel mese", "value": 38, "unit": "utenti", "period": {"from": "2026-11-01", "to": "2026-11-30"},
+     "baseline_ref": "IND-02", "source": "Export log accessi del gestionale (sintetico)", "status": "VERIFICATO",
+     "evidence": [{"source": "Export log accessi 2026-11 (sintetico)", "date": "2026-12-01", "type": "export_sistema", "examined": true}],
+     "declared_ref": null, "resolution": null},
+    {"id": "IND-02", "title": "Utenti attivi mensili del gestionale, mese di partenza", "category": "utenti_attivi",
+     "definition": "Utenti con almeno un accesso nel mese", "value": 12, "unit": "utenti", "period": {"from": "2026-03-01", "to": "2026-03-31"},
+     "baseline_ref": null, "source": "Export log accessi del gestionale (sintetico)", "status": "VERIFICATO",
+     "evidence": [{"source": "Export log accessi 2026-03 (sintetico)", "date": "2026-04-02", "type": "export_sistema", "examined": true}],
+     "declared_ref": null, "resolution": null},
+    {"id": "IND-03", "title": "Processi migrati sul nuovo gestionale", "category": "processi_migrati",
+     "definition": null, "value": 3, "unit": "processi", "period": {"from": "2026-01", "to": "2026-11"},
+     "baseline_ref": null, "source": "Dichiarazione del responsabile IT (sintetica)", "status": "DICHIARATO",
+     "evidence": [], "declared_ref": {"reference": "Messaggio del responsabile IT del 2026-11-28 (sintetico)", "date": "2026-11-28"},
+     "resolution": "Elenco dei processi migrati con data di passaggio in produzione"},
+    {"id": "IND-04", "title": "Personale formato sul nuovo gestionale", "category": "formazione",
+     "definition": null, "value": null, "unit": null, "period": null, "baseline_ref": null, "source": null, "status": "CONFLITTO_FONTI",
+     "evidence": [{"source": "Registro presenze corsi (sintetico): 20 persone formate", "date": "2026-10-15", "type": "documento", "examined": true},
+                  {"source": "Report HR (sintetico): 31 persone formate", "date": "2026-11-20", "type": "report", "examined": true}],
+     "declared_ref": null, "resolution": "Elenco nominativo dei partecipanti con attestati di frequenza"},
+    {"id": "IND-05", "title": "Processi con uso del gestionale in parallelo a fogli di calcolo", "category": "altro",
+     "definition": null, "value": null, "unit": null, "period": null, "baseline_ref": null, "source": null, "status": "MANCANTE",
+     "evidence": [], "declared_ref": null, "resolution": "Rilevazione dell'uso di fogli di calcolo paralleli, non ancora svolta"}
+  ],
+  "barriers": [
+    {"id": "BAR-01", "description": "Operatori di linea riferiscono difficoltà con le maschere di inserimento lotti", "category": "competenze",
+     "status": "DICHIARATO", "evidence": [], "declared_ref": {"reference": "Messaggio del capo reparto del 2026-11-29 (sintetico)", "date": "2026-11-29"},
+     "related_indicators": ["IND-01", "IND-04"], "resolution": "Raccolta strutturata di segnalazioni o ticket di assistenza"},
+    {"id": "BAR-02", "description": "Possibile uso persistente di fogli di calcolo paralleli", "category": "processo",
+     "status": "IPOTESI", "evidence": [], "declared_ref": null, "related_indicators": ["IND-03"],
+     "resolution": "Rilevazione richiesta in IND-05"}
+  ],
+  "actions": [
+    {"id": "AZ-01", "title": "Sessioni di formazione contestuale sulle maschere di inserimento lotti", "status": "PROPOSTA",
+     "addresses_barriers": ["BAR-01"], "owner": null, "resources": null, "budget": null, "due_date": null, "planning_source": null,
+     "acceptance_criteria": ["Elenco nominativo dei partecipanti per turno", "Rilevazione delle segnalazioni prima e dopo con la stessa definizione"],
+     "alternatives": ["Affiancamento in reparto", "Non intervenire"], "verification": "Confronto delle segnalazioni nello stesso periodo con il capo reparto"}
+  ]
+}

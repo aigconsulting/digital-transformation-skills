@@ -1,0 +1,460 @@
+import copy, importlib.util, json, pathlib, subprocess, sys, unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1] / "digital-adoption-reviewer"
+spec = importlib.util.spec_from_file_location("va", ROOT / "scripts" / "validate_adoption.py")
+va = importlib.util.module_from_spec(spec); spec.loader.exec_module(va)
+EXAMPLE = json.loads((ROOT / "references" / "example-adoption.json").read_text(encoding="utf-8"))
+
+
+def find(doc, key, iid):
+    return next(i for i in doc[key] if i["id"] == iid)
+
+
+class Validator(unittest.TestCase):
+    def setUp(self):
+        self.d = copy.deepcopy(EXAMPLE)
+
+    def errs(self):
+        return va.validate(self.d)
+
+    def has(self, text):
+        self.assertTrue(any(text in e for e in self.errs()), self.errs())
+
+    def ok(self):
+        self.assertEqual(self.errs(), [])
+
+    def ind(self, i):
+        return find(self.d, "indicators", i)
+
+    def bar(self, i):
+        return find(self.d, "barriers", i)
+
+    def act(self, i):
+        return find(self.d, "actions", i)
+
+    # esempio e CLI
+    def test_example_is_valid(self):
+        self.assertEqual(va.validate(EXAMPLE), [])
+
+    def test_cli_on_example(self):
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "validate_adoption.py"),
+                            str(ROOT / "references" / "example-adoption.json")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_cli_rejects_invalid(self):
+        self.ind("IND-01")["status"] = "FATTO"
+        p = pathlib.Path(__file__).parent / "_tmp_invalid_adoption.json"
+        try:
+            p.write_text(json.dumps(self.d), encoding="utf-8")
+            r = subprocess.run([sys.executable, str(ROOT / "scripts" / "validate_adoption.py"), str(p)],
+                               capture_output=True, text=True)
+        finally:
+            p.unlink()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ERRORE", r.stdout)
+
+    # vocabolario
+    def test_invalid_status_lists_allowed(self):
+        self.ind("IND-01")["status"] = "STATO_INESISTENTE"
+        e = next(e for e in self.errs() if "status non valido" in e)
+        for s in va.STATUSES:
+            self.assertIn(s, e)
+
+    def test_obsolete_status_rejected(self):
+        self.ind("IND-01")["status"] = "CONFERMATO"
+        self.has("status non valido")
+
+    def test_invalid_outcome_lists_allowed(self):
+        self.d["outcome"] = "FATTO"
+        e = next(e for e in self.errs() if "outcome non valido" in e)
+        for s in va.OUTCOMES:
+            self.assertIn(s, e)
+
+    def test_indicator_cannot_be_proposta(self):
+        self.ind("IND-05")["status"] = "PROPOSTA"
+        self.has("non ammesso qui")
+
+    # null-friendly
+    def test_null_value_allowed_for_missing(self):
+        self.assertIsNone(self.ind("IND-05")["value"])
+        self.ok()
+
+    def test_placeholder_values_rejected(self):
+        for v in ("n.d.", "non indicato", "TBD", "da definire", "ignoto", "unknown", "-", ""):
+            self.setUp()
+            self.ind("IND-05")["source"] = v
+            self.has("source")
+            self.setUp()
+            self.ind("IND-05")["unit"] = v
+            self.has("unit")
+        self.setUp(); self.d["perimetro"] = "non indicato"; self.has("perimetro")
+        self.setUp(); self.d["committente"] = "n.d."; self.has("committente")
+
+    def test_text_value_rejected(self):
+        self.ind("IND-01")["value"] = "n.d."
+        self.has("value deve essere un numero")
+
+    def test_negative_value_rejected(self):
+        self.ind("IND-01")["value"] = -3
+        self.has("value deve essere un numero")
+
+    def test_bool_value_rejected(self):
+        self.ind("IND-01")["value"] = True
+        self.has("value deve essere un numero")
+
+    def test_zero_allowed_when_documented(self):
+        i = self.ind("IND-03"); i["value"] = 0
+        self.ok()
+
+    def test_zero_rejected_without_source_unit_period(self):
+        i = self.ind("IND-05"); i["value"] = 0
+        i["status"] = "DICHIARATO"; i["declared_ref"] = {"reference": "Messaggio (sintetico)", "date": "2026-11-30"}
+        self.has("richiede unit")
+        self.has("richiede period")
+        self.has("richiede source")
+
+    def test_value_with_missing_status_rejected(self):
+        i = self.ind("IND-05"); i["value"] = 5; i["unit"] = "processi"
+        i["period"] = {"from": "2026-11", "to": "2026-11"}; i["source"] = "x"
+        self.has("non ammesso con status MANCANTE")
+
+    def test_percent_over_100_rejected(self):
+        i = self.ind("IND-03"); i["unit"] = "%"; i["value"] = 140
+        self.has("oltre 100")
+
+    def test_percent_within_100_ok(self):
+        i = self.ind("IND-03"); i["unit"] = "%"; i["value"] = 60
+        self.ok()
+
+    # periodo
+    def test_period_bad_format_rejected(self):
+        self.ind("IND-01")["period"] = {"from": "01/11/2026", "to": "2026-11-30"}
+        self.has("period")
+
+    def test_period_inverted_rejected(self):
+        self.ind("IND-01")["period"] = {"from": "2026-12-01", "to": "2026-11-30"}
+        self.has("successiva")
+
+    def test_period_partial_precision_ok(self):
+        self.ind("IND-03")["period"] = {"from": "2026", "to": "2026"}
+        self.ok()
+
+    # VERIFICATO / DICHIARATO / evidenze
+    def test_verificato_requires_examined_evidence(self):
+        self.ind("IND-01")["evidence"][0]["examined"] = False
+        self.has("VERIFICATO richiede")
+
+    def test_verificato_with_chat_statement_rejected(self):
+        i = self.ind("IND-01")
+        i["evidence"] = [{"source": "Messaggio in chat", "date": "2026-12-01", "type": "dichiarazione", "examined": True}]
+        self.has("dichiarazione in chat")
+
+    def test_verificato_without_evidence_rejected(self):
+        self.ind("IND-01")["evidence"] = []
+        self.has("VERIFICATO richiede")
+
+    def test_verificato_without_value_rejected(self):
+        i = self.ind("IND-01"); i["value"] = None; i["baseline_ref"] = None
+        self.has("VERIFICATO richiede un value")
+
+    def test_evidence_requires_date(self):
+        self.ind("IND-01")["evidence"][0]["date"] = "01/12/2026"
+        self.has("source e date")
+
+    def test_evidence_requires_examined_flag(self):
+        del self.ind("IND-01")["evidence"][0]["examined"]
+        self.has("examined")
+
+    def test_evidence_bad_type_rejected(self):
+        self.ind("IND-01")["evidence"][0]["type"] = "voce"
+        self.has("type non valido")
+
+    def test_dichiarato_requires_reference(self):
+        self.ind("IND-03")["declared_ref"] = None
+        self.has("DICHIARATO richiede declared_ref")
+
+    def test_dichiarato_placeholder_reference_rejected(self):
+        self.ind("IND-03")["declared_ref"] = {"reference": "n.d.", "date": "2026-11-28"}
+        self.has("DICHIARATO richiede declared_ref")
+
+    def test_dichiarato_reference_without_date_rejected(self):
+        self.ind("IND-03")["declared_ref"] = {"reference": "Messaggio", "date": "ieri"}
+        self.has("DICHIARATO richiede declared_ref")
+
+    def test_da_confermare_requires_basis(self):
+        i = self.ind("IND-03"); i["status"] = "DA_CONFERMARE"; i["declared_ref"] = None
+        self.has("DA_CONFERMARE richiede")
+
+    def test_da_confermare_with_reference_ok(self):
+        self.ind("IND-03")["status"] = "DA_CONFERMARE"
+        self.ok()
+
+    # CONFLITTO_FONTI
+    def test_conflict_with_two_documents_ok(self):
+        self.assertEqual(self.ind("IND-04")["status"], "CONFLITTO_FONTI")
+        self.ok()
+
+    def test_conflict_with_one_source_rejected(self):
+        self.ind("IND-04")["evidence"] = self.ind("IND-04")["evidence"][:1]
+        self.has("CONFLITTO_FONTI richiede almeno due")
+
+    def test_conflict_with_same_source_twice_rejected(self):
+        ev = self.ind("IND-04")["evidence"]
+        ev[1]["source"] = ev[0]["source"]
+        self.has("CONFLITTO_FONTI richiede almeno due")
+
+    def test_conflict_with_declaration_rejected(self):
+        self.ind("IND-04")["evidence"][1]["type"] = "dichiarazione"
+        self.has("CONFLITTO_FONTI richiede almeno due")
+
+    def test_conflict_with_value_rejected(self):
+        i = self.ind("IND-04"); i["value"] = 20; i["unit"] = "persone"
+        i["period"] = {"from": "2026", "to": "2026"}; i["source"] = "x"
+        self.has("non ammesso con status CONFLITTO_FONTI")
+
+    # resolution / reason
+    def test_resolution_required(self):
+        self.ind("IND-05")["resolution"] = ""
+        self.has("resolution")
+
+    def test_not_applicable_requires_reason(self):
+        i = self.ind("IND-05"); i["status"] = "NON_APPLICABILE"; i["resolution"] = None
+        self.has("NON_APPLICABILE richiede reason")
+
+    def test_not_applicable_with_reason_ok(self):
+        i = self.ind("IND-05"); i["status"] = "NON_APPLICABILE"; i["resolution"] = None
+        i["reason"] = "Il reparto spedizioni non usa il nuovo gestionale"
+        self.ok()
+
+    # baseline
+    def test_baseline_homogeneous_ok(self):
+        self.assertEqual(self.ind("IND-01")["baseline_ref"], "IND-02")
+        self.ok()
+
+    def test_baseline_different_unit_rejected(self):
+        self.ind("IND-02")["unit"] = "accessi"
+        self.has("non omogenea")
+
+    def test_baseline_different_category_rejected(self):
+        self.ind("IND-02")["category"] = "altro"
+        self.has("non omogenea")
+
+    def test_baseline_missing_id_rejected(self):
+        self.ind("IND-01")["baseline_ref"] = "IND-99"
+        self.has("inesistente")
+
+    def test_baseline_self_rejected(self):
+        self.ind("IND-01")["baseline_ref"] = "IND-01"
+        self.has("se stesso")
+
+    def test_baseline_without_value_rejected(self):
+        i = self.ind("IND-02"); i["value"] = None; i["status"] = "MANCANTE"
+        i["evidence"] = []; i["unit"] = None; i["period"] = None; i["source"] = None; i["resolution"] = "x"
+        self.has("entrambi i valori")
+
+    def test_baseline_period_overlap_rejected(self):
+        self.ind("IND-02")["period"] = {"from": "2026-11-01", "to": "2026-11-30"}
+        self.has("deve terminare prima")
+
+    # barriere
+    def test_barrier_unknown_indicator_rejected(self):
+        self.bar("BAR-01")["related_indicators"] = ["IND-99"]
+        self.has("related_indicators")
+
+    def test_barrier_bad_category_rejected(self):
+        self.bar("BAR-01")["category"] = "magia"
+        self.has("category non valida")
+
+    def test_barrier_dichiarato_requires_reference(self):
+        self.bar("BAR-01")["declared_ref"] = None
+        self.has("DICHIARATO richiede declared_ref")
+
+    def test_barrier_ipotesi_without_resolution_rejected(self):
+        self.bar("BAR-02")["resolution"] = None
+        self.has("resolution")
+
+    def test_barrier_status_proposta_rejected(self):
+        self.bar("BAR-02")["status"] = "PROPOSTA"
+        self.has("non ammesso qui")
+
+    def test_empty_barriers_and_actions_ok(self):
+        self.d["barriers"] = []; self.d["actions"] = []
+        self.ok()
+
+    # azioni
+    def test_action_without_barrier_rejected(self):
+        self.act("AZ-01")["addresses_barriers"] = []
+        self.has("addresses_barriers")
+
+    def test_action_unknown_barrier_rejected(self):
+        self.act("AZ-01")["addresses_barriers"] = ["BAR-99"]
+        self.has("inesistente")
+
+    def test_action_other_status_rejected(self):
+        self.act("AZ-01")["status"] = "VERIFICATO"
+        self.has("PROPOSTA o DECISIONE_APPROVATA")
+
+    def test_action_approved_without_decision_ref_rejected(self):
+        self.act("AZ-01")["status"] = "DECISIONE_APPROVATA"
+        self.has("decision_ref")
+
+    def test_action_approved_with_decision_ref_ok(self):
+        a = self.act("AZ-01"); a["status"] = "DECISIONE_APPROVATA"
+        a["decision_ref"] = {"reference": "Verbale del comitato (sintetico)", "date": "2026-12-05"}
+        self.ok()
+
+    def test_action_budget_zero_rejected(self):
+        self.act("AZ-01")["budget"] = 0
+        self.has("budget")
+
+    def test_action_budget_without_source_rejected(self):
+        self.act("AZ-01")["budget"] = 5000
+        self.has("planning_source")
+
+    def test_action_budget_with_source_ok(self):
+        a = self.act("AZ-01"); a["budget"] = 5000; a["planning_source"] = "Email del committente del 2026-12-01 (sintetica)"
+        self.ok()
+
+    def test_action_owner_without_source_rejected(self):
+        self.act("AZ-01")["owner"] = "Responsabile formazione"
+        self.has("planning_source")
+
+    def test_action_due_date_bad_rejected(self):
+        a = self.act("AZ-01"); a["due_date"] = "domani"; a["planning_source"] = "x"
+        self.has("due_date")
+
+    def test_action_placeholder_owner_rejected(self):
+        self.act("AZ-01")["owner"] = "TBD"
+        self.has("owner")
+
+    def test_action_acceptance_required(self):
+        self.act("AZ-01")["acceptance_criteria"] = None
+        self.has("acceptance_criteria")
+
+    def test_action_placeholder_acceptance_rejected(self):
+        self.act("AZ-01")["acceptance_criteria"] = ["da definire"]
+        self.has("acceptance_criteria")
+
+    def test_action_verification_placeholder_rejected(self):
+        self.act("AZ-01")["verification"] = "TBD"
+        self.has("verification")
+
+    def test_duplicate_id_across_sections_rejected(self):
+        self.act("AZ-01")["id"] = "BAR-01"
+        self.has("duplicato")
+
+    # scheda
+    def test_invalid_review_status(self):
+        self.d["review_status"] = "APPROVATA"
+        self.has("review_status non valido")
+
+    def test_review_approved_requires_decision_ref(self):
+        self.d["review_status"] = "DECISIONE_APPROVATA"
+        self.has("decision_ref")
+
+    def test_review_approved_with_decision_ref_ok(self):
+        self.d["review_status"] = "DECISIONE_APPROVATA"
+        self.d["decision_ref"] = {"reference": "Verbale (sintetico)", "date": "2026-12-05"}
+        self.ok()
+
+    def test_proposta_requires_pending_decisions(self):
+        self.d["pending_decisions"] = []
+        self.has("pending_decisions")
+
+    def test_empty_indicators_rejected(self):
+        self.d["indicators"] = []
+        self.has("indicators")
+
+    def test_forbidden_keys(self):
+        for k in ("garanzia_esito", "conformita_attestata", "guaranteed_roi", "causal_proof", "activated", "adozione_garantita"):
+            d = copy.deepcopy(EXAMPLE); find(d, "actions", "AZ-01")[k] = True
+            self.assertTrue(any("chiave vietata" in e for e in va.validate(d)), k)
+
+    # esito
+    def test_non_complete_requires_reason(self):
+        self.d["outcome_reason"] = ""
+        self.has("outcome_reason")
+
+    def test_placeholder_reason_rejected(self):
+        self.d["outcome_reason"] = "n.d."
+        self.has("outcome_reason")
+
+    def test_complete_with_unknown_perimeter_rejected(self):
+        self.d["outcome"] = "COMPLETO"; self.d["perimetro"] = None
+        self.has("perimetro ignoto")
+
+    def test_complete_with_missing_items_rejected(self):
+        self.d["outcome"] = "COMPLETO"
+        self.has("MANCANTE")
+
+    def test_complete_with_conflict_rejected(self):
+        self.d["outcome"] = "COMPLETO"
+        self.has("CONFLITTO_FONTI")
+
+    def test_complete_with_unexamined_evidence_rejected(self):
+        self.d["outcome"] = "COMPLETO"
+        self.ind("IND-04")["evidence"][0]["examined"] = False
+        self.has("non esaminate")
+
+    def _complete_doc(self):
+        d = copy.deepcopy(EXAMPLE)
+        d["outcome"] = "COMPLETO"; d["outcome_reason"] = None
+        d["indicators"] = [i for i in d["indicators"] if i["id"] in ("IND-01", "IND-02", "IND-03")]
+        d["barriers"] = [b for b in d["barriers"] if b["id"] == "BAR-01"]
+        d["barriers"][0]["related_indicators"] = ["IND-01"]
+        return d
+
+    def test_complete_accepted_when_all_conditions_met(self):
+        self.assertEqual(va.validate(self._complete_doc()), [])
+
+    def test_complete_with_da_confermare_rejected(self):
+        d = self._complete_doc(); find(d, "indicators", "IND-03")["status"] = "DA_CONFERMARE"
+        self.assertTrue(any("DA_CONFERMARE" in e for e in va.validate(d)))
+
+    def test_complete_remains_proposta(self):
+        d = self._complete_doc()
+        self.assertEqual(d["review_status"], "PROPOSTA")
+        self.assertEqual(va.validate(d), [])
+
+    def test_complete_without_any_value_rejected(self):
+        d = self._complete_doc()
+        d["indicators"] = [{"id": "IND-01", "title": "x", "category": "altro", "status": "NON_APPLICABILE",
+                            "reason": "Non applicabile", "value": None, "evidence": []}]
+        d["barriers"] = []; d["actions"] = []
+        self.assertTrue(any("almeno un indicatore con value" in e for e in va.validate(d)))
+
+    def test_partial_with_null_perimeter_ok(self):
+        self.d["perimetro"] = None
+        self.ok()
+
+    def test_bloccato_da_fonti_requires_source_problem(self):
+        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self.ind("IND-04")["status"] = "MANCANTE"; self.ind("IND-04")["evidence"] = []
+        self.has("BLOCCATO_DA_FONTI richiede")
+
+    def test_bloccato_da_fonti_ok_with_conflict(self):
+        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self.ok()
+
+    def test_bloccato_da_dati_with_null_perimeter_ok(self):
+        self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
+        self.ok()
+
+    def test_bloccato_da_dati_rejected_when_data_complete(self):
+        d = self._complete_doc(); d["outcome"] = "BLOCCATO_DA_DATI"; d["outcome_reason"] = "motivo"
+        self.assertTrue(any("BLOCCATO_DA_DATI richiede" in e for e in va.validate(d)))
+
+    def test_no_data_scenario_single_missing_row(self):
+        d = {"committente": None, "perimetro": None, "data_riferimento": None, "review_status": "PROPOSTA",
+             "decision_ref": None, "outcome": "BLOCCATO_DA_DATI",
+             "outcome_reason": "Nessun dato fornito e perimetro ignoto", "pending_decisions": ["Fornire perimetro e dati"],
+             "indicators": [{"id": "IND-01", "title": "Utenti attivi", "category": "utenti_attivi", "definition": None,
+                             "value": None, "unit": None, "period": None, "baseline_ref": None, "source": None,
+                             "status": "MANCANTE", "evidence": [], "declared_ref": None,
+                             "resolution": "Export degli accessi con periodo"}],
+             "barriers": [], "actions": []}
+        self.assertEqual(va.validate(d), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
