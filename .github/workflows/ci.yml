@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: aigconsulting/skills-core
-          ref: d1000e8f1766a28cec2b114f346f600190d0692b
+          ref: 63b2779f2b6e09548ee006d0ac3c1d9373be2d90
           path: .skills-core
       - name: Verifica vocabolario
         run: |
