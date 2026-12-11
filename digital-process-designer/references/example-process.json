@@ -1,0 +1,100 @@
+{
+  "_nota": "Esempio SINTETICO: impresa fittizia, nessun dato reale, nessun fornitore. I valori non forniti sono null.",
+  "committente": "Conserve Esempio S.r.l. (fittizia)",
+  "perimetro": "Ufficio acquisti e reparto produzione: processo di richiesta e registrazione degli ordini di acquisto delle materie prime (sintetico)",
+  "data_riferimento": "2026-12-01",
+  "review_status": "PROPOSTA",
+  "decision_ref": null,
+  "outcome": "PARZIALE",
+  "outcome_reason": "Un passo AS-IS è da confermare, il tasso di errori di trascrizione manca, due fonti discordano sul volume mensile e il target non è fissato",
+  "pending_decisions": ["Approvazione della scheda e dei requisiti TO-BE proposti", "Fonte primaria per il volume mensile di ordini", "Definizione del target di tempo di registrazione dopo la conferma della baseline"],
+  "processes": [
+    {"id": "PRC-01", "title": "Richiesta e registrazione degli ordini di acquisto delle materie prime", "status": "VERIFICATO",
+     "evidence": [{"source": "Procedura operativa acquisti (sintetica)", "date": "2026-09-15", "type": "documento", "examined": true}],
+     "declared_ref": null, "resolution": null,
+     "steps": [
+       {"id": "STP-01", "description": "Il reparto produzione compila la richiesta d'acquisto su modulo cartaceo",
+        "actors": ["Responsabile di reparto"], "inputs": ["Fabbisogno di materie prime"], "outputs": ["Richiesta d'acquisto cartacea"],
+        "controls": ["Firma del responsabile di reparto"], "exceptions": ["Richieste urgenti comunicate a voce"], "status": "VERIFICATO",
+        "evidence": [{"source": "Procedura operativa acquisti (sintetica)", "date": "2026-09-15", "type": "documento", "examined": true}],
+        "declared_ref": null, "resolution": null},
+       {"id": "STP-02", "description": "L'ufficio acquisti riporta la richiesta nel gestionale",
+        "actors": ["Ufficio acquisti"], "inputs": ["Richiesta d'acquisto cartacea"], "outputs": ["Ordine registrato nel gestionale"],
+        "controls": null, "exceptions": null, "status": "DICHIARATO", "evidence": [],
+        "declared_ref": {"reference": "Messaggio del responsabile acquisti del 2026-11-27 (sintetico)", "date": "2026-11-27"},
+        "resolution": "Estratto della procedura che descrive controlli ed eccezioni di questo passo"},
+       {"id": "STP-03", "description": "Approvazione dell'ordine prima dell'invio al fornitore",
+        "actors": null, "inputs": ["Ordine registrato nel gestionale"], "outputs": null, "controls": null, "exceptions": null,
+        "status": "DA_CONFERMARE", "evidence": [],
+        "declared_ref": {"reference": "Messaggio del responsabile acquisti del 2026-11-27 (sintetico)", "date": "2026-11-27"},
+        "resolution": "Chi approva, con quali regole e con quale esito registrato"}
+     ]}
+  ],
+  "bottlenecks": [
+    {"id": "BOT-01", "description": "Doppia digitazione fra modulo cartaceo e gestionale", "step_refs": ["STP-02"], "related_kpis": ["KPI-01", "KPI-02"],
+     "status": "DICHIARATO", "evidence": [],
+     "declared_ref": {"reference": "Messaggio del responsabile acquisti del 2026-11-27 (sintetico)", "date": "2026-11-27"},
+     "resolution": "Rilevazione dei tempi e degli errori su un campione di ordini"}
+  ],
+  "kpis": [
+    {"id": "KPI-01", "title": "Tempo medio fra firma del modulo e registrazione dell'ordine", "category": "tempo_ciclo", "process_ref": "PRC-01", "step_ref": "STP-02",
+     "definition": "Giorni lavorativi fra la firma della richiesta e la registrazione nel gestionale", "numerator": null, "denominator": null,
+     "value": 2, "unit": "giorni lavorativi", "period": {"from": "2026-09", "to": "2026-11"}, "source": "Stima del responsabile acquisti (sintetica)",
+     "status": "DICHIARATO", "evidence": [],
+     "declared_ref": {"reference": "Messaggio del responsabile acquisti del 2026-11-27 (sintetico)", "date": "2026-11-27"},
+     "resolution": "Rilevazione su un campione di ordini con date di firma e di registrazione"},
+    {"id": "KPI-02", "title": "Quota di ordini corretti dopo la registrazione", "category": "errori", "process_ref": "PRC-01", "step_ref": "STP-02",
+     "definition": null, "numerator": "Ordini corretti dopo la registrazione", "denominator": "Ordini registrati nel periodo",
+     "value": null, "unit": null, "period": null, "source": null, "status": "MANCANTE", "evidence": [], "declared_ref": null,
+     "resolution": "Conteggio degli ordini corretti dopo la registrazione e degli ordini registrati, nello stesso periodo"},
+    {"id": "KPI-03", "title": "Ordini di acquisto registrati al mese", "category": "volume", "process_ref": "PRC-01", "step_ref": null,
+     "definition": null, "numerator": null, "denominator": null,
+     "value": null, "unit": null, "period": null, "source": null, "status": "CONFLITTO_FONTI",
+     "evidence": [{"source": "Export ordini del gestionale (sintetico)", "date": "2026-12-01", "type": "export_sistema", "examined": true},
+                  {"source": "Report mensile acquisti (sintetico)", "date": "2026-11-30", "type": "report", "examined": true}],
+     "declared_ref": null, "resolution": "Indicazione della fonte primaria per il conteggio degli ordini e della definizione di ordine registrato"}
+  ],
+  "targets": [
+    {"id": "TGT-01", "kpi_ref": "KPI-01", "value": null, "unit": null, "period": null, "planning_source": null, "status": "PROPOSTA",
+     "resolution": "Target da concordare con il committente dopo la conferma della baseline"}
+  ],
+  "requirements": [
+    {"id": "REQ-01", "description": "La richiesta d'acquisto è registrata una sola volta, con traccia di chi la compila e di chi la approva",
+     "addresses": ["BOT-01", "STP-02"], "status": "PROPOSTA", "evidence": [],
+     "resolution": "Approvazione del requisito da parte del committente",
+     "verification": "Prova su un campione di richieste, confrontando i dati compilati con quelli registrati e la traccia degli utenti"}
+  ],
+  "constraints": [
+    {"id": "CON-01", "description": "Il reparto produzione non dispone di postazioni informatiche in linea", "category": "tecnico",
+     "value": null, "unit": null, "source": null, "status": "DICHIARATO", "evidence": [],
+     "declared_ref": {"reference": "Messaggio del capo reparto del 2026-11-29 (sintetico)", "date": "2026-11-29"},
+     "resolution": "Sopralluogo o planimetria con le postazioni disponibili"},
+    {"id": "CON-02", "description": "Obblighi di conservazione dei documenti d'acquisto", "category": "normativo",
+     "value": null, "unit": null, "source": null, "status": "IPOTESI", "evidence": [], "declared_ref": null,
+     "resolution": "Parere del consulente fiscale o legale sulle fonti ufficiali applicabili (normativa nazionale su conservazione dei documenti, indicazioni delle autorità competenti)"}
+  ],
+  "options": [
+    {"id": "OPT-01", "title": "Semplificare: eliminare la doppia digitazione unificando richiesta e registrazione", "type": "semplificazione",
+     "description": "Far compilare la richiesta direttamente nel gestionale dal reparto o dall'ufficio acquisti, senza il modulo cartaceo intermedio",
+     "status": "PROPOSTA", "addresses": ["BOT-01", "STP-01", "STP-02"], "requirements_refs": ["REQ-01"], "constraints_refs": ["CON-01"], "kpi_refs": ["KPI-01", "KPI-02"],
+     "assumptions": [{"id": "ASM-01", "description": "Il gestionale attuale permette di registrare la richiesta con i campi oggi presenti nel modulo", "status": "IPOTESI", "evidence": [],
+                      "resolution": "Verifica con il referente del gestionale"}],
+     "risks": [{"id": "RSK-01", "description": "Gli operatori di reparto potrebbero non avere accesso al gestionale", "status": "IPOTESI", "evidence": [],
+                "resolution": "Verifica dell'accesso e delle postazioni con il capo reparto"}],
+     "acceptance_criteria": ["Ogni richiesta è registrata una sola volta", "Chi compila e chi approva sono tracciati"],
+     "verification": "Confronto di un campione di richieste prima e dopo lo stesso periodo, con la stessa definizione di KPI-01 e KPI-02"},
+    {"id": "OPT-02", "title": "Automatizzare il trasferimento dei dati dal modulo al gestionale", "type": "automazione",
+     "description": "Mantenere il modulo e trasferire i suoi dati nel gestionale con uno strumento di acquisizione; nessuna tecnologia è indicata",
+     "status": "PROPOSTA", "addresses": ["BOT-01", "STP-02"], "requirements_refs": ["REQ-01"], "constraints_refs": [], "kpi_refs": ["KPI-01"],
+     "assumptions": [{"id": "ASM-02", "description": "I dati del modulo sono compilati in modo abbastanza uniforme da essere acquisiti", "status": "IPOTESI", "evidence": [],
+                      "resolution": "Esame di un campione di moduli compilati"}],
+     "risks": [{"id": "RSK-02", "description": "Gli errori di compilazione del modulo si trasferirebbero al gestionale", "status": "IPOTESI", "evidence": [],
+                "resolution": "Misura degli errori di compilazione (KPI-02)"}],
+     "acceptance_criteria": ["I dati del modulo compaiono nel gestionale senza nuova digitazione", "Le eccezioni sono segnalate a chi le gestisce"],
+     "verification": "Prova su un campione di moduli con confronto tra dati compilati e registrati"},
+    {"id": "OPT-03", "title": "Non intervenire: mantenere il processo attuale", "type": "non_intervenire",
+     "description": "Proseguire con modulo cartaceo e registrazione manuale",
+     "status": "PROPOSTA", "addresses": [], "requirements_refs": [], "constraints_refs": [], "kpi_refs": ["KPI-01"],
+     "assumptions": [], "risks": [], "acceptance_criteria": [], "verification": null}
+  ]
+}

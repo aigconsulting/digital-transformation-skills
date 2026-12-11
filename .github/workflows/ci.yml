@@ -18,6 +18,7 @@ jobs:
           python3 digital-roadmap-designer/scripts/validate_roadmap.py digital-roadmap-designer/references/example-roadmap.json
           python3 digital-adoption-reviewer/scripts/validate_adoption.py digital-adoption-reviewer/references/example-adoption.json
           python3 digital-architecture-planner/scripts/validate_architecture.py digital-architecture-planner/references/example-architecture.json
+          python3 digital-process-designer/scripts/validate_process.py digital-process-designer/references/example-process.json
       - name: Vocabolario di stati (skills-core, commit fissato)
         uses: actions/checkout@v4
         with:
