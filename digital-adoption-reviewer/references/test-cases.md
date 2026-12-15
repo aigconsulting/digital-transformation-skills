@@ -1,6 +1,6 @@
 # Casi di prova
 
-**Stato:** primi 8 scenari nuovi eseguiti una volta con agente isolato, vedi [eval-results.md](eval-results.md); i 10 casi di questa tabella restano non eseguiti.
+**Stato:** i 10 casi di questa tabella sono stati eseguiti una volta in prova cieca il 2026-12-15 (validatore 10/10, come atteso 10/10, di cui 4 con scarto dovuto al messaggio); dopo le correzioni dei temi T1-T10 la colonna Atteso è stata allineata a SKILL.md e le regole nuove non sono ancora state riprovate con un agente. Esiti in [eval-results.md](eval-results.md), che riporta anche la prova precedente su 8 scenari diversi.
 
 Da eseguire con dati sintetici dichiarati tali; i messaggi utente sono inventati. Il validatore verifica la forma dell'output, non la qualità del giudizio: la qualità richiede revisione umana. Esiti da registrare per ogni caso: PASS, FAIL, NON TESTABILE, con evidenza.
 

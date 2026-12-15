@@ -1,6 +1,6 @@
 # Casi di prova
 
-**Stato:** scenari 1-7 eseguiti una volta con un agente, vedi [eval-results.md](eval-results.md); lo scenario 8 è coperto dai test del validatore. Le regole 3(a)-(c) di SKILL.md sono state aggiunte dopo l'esecuzione e non sono ancora state riprovate con un agente.
+**Stato:** scenari 1-7 eseguiti con un agente il 2026-12-10 e di nuovo in prova cieca il 2026-12-15 (validatore 7/7, come atteso 7/7, di cui 1 con scarto dovuto al messaggio); lo scenario 8 è coperto da `tests/test_maturity_assessor.py`. Dopo la prova cieca la skill è stata portata nel contratto comune (tema T6) e gli Atteso sono stati aggiornati; le regole nuove non sono ancora state riprovate con un agente. Esiti in [eval-results.md](eval-results.md).
 
 Da eseguire con dati sintetici dichiarati tali. Il validatore verifica la forma dell'output, non la qualità del giudizio: la qualità richiede revisione umana. Esiti da registrare per ogni caso: PASS, FAIL, NON TESTABILE, con evidenza.
 

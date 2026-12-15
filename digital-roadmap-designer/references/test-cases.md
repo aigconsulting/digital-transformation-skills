@@ -1,6 +1,6 @@
 # Casi di prova
 
-**Stato:** eseguiti una volta con agente isolato, vedi [eval-results.md](eval-results.md); lo scenario 10 è coperto dai test del validatore (`tests/test_validate_roadmap.py`).
+**Stato:** scenari 1-9 eseguiti con agente isolato il 2026-12-10 e di nuovo in prova cieca il 2026-12-15 (validatore 9/9, come atteso 9/9); lo scenario 10 è coperto da `tests/test_validate_roadmap.py`. Dopo la prova cieca il validatore è passato al contratto comune (temi T7 e T10) e gli Atteso sono stati aggiornati; le regole nuove non sono ancora state riprovate con un agente. Esiti in [eval-results.md](eval-results.md).
 
 Da eseguire con dati sintetici dichiarati tali. Il validatore verifica la forma dell'output, non la qualità del giudizio: la qualità richiede revisione umana. Esiti da registrare per ogni caso: PASS, FAIL, NON TESTABILE, con evidenza.
 
