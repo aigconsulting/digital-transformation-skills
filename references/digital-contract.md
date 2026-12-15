@@ -34,7 +34,7 @@ Ogni evidenza ha `source`, `date`, `type` (`documento`, `export_sistema`, `repor
 - **Scelte e fatti.** Le scelte e le dichiarazioni dell'organizzazione (requisiti, vincoli, criteri, obiettivi, alternative, barriere riferite dagli utenti) possono restare `DICHIARATO` anche in un esito `COMPLETO`, se la SKILL lo ammette. I fatti (misure, valori degli indicatori e dei KPI, costi, stato attuale dei sistemi e dei processi, livelli di maturità) richiedono `VERIFICATO` per un esito `COMPLETO`. Ogni SKILL.md elenca quali elementi sono fatti.
 
 ## Fonti in contrasto
-- `CONFLITTO_FONTI` solo con almeno due evidenze documentali distinte (tipo `documento`, `export_sistema` o `report`, `source` diverse): `value` `null`, la cifra di ciascuna fonte in `evidence[].reported_value` con `reported_unit`, `resolution` con la fonte primaria che deciderebbe. Nessuna scelta né media. Se i documenti sono solo citati, le evidenze hanno `examined` false (e `date` `null` se non detta) e l'esito non è `COMPLETO`.
+- `CONFLITTO_FONTI` solo con almeno due evidenze documentali distinte (tipo `documento`, `export_sistema` o `report`, `source` diverse): `value` `null`, la cifra di ciascuna fonte in `evidence[].reported_value` con `reported_unit` (una data riportata dalla fonte, ad esempio un avvio previsto, in `evidence[].reported_date`), `resolution` con la fonte primaria che deciderebbe. Nessuna scelta né media. Se i documenti sono solo citati, le evidenze hanno `examined` false (e `date` `null` se non detta) e l'esito non è `COMPLETO`.
 - Se una delle due «fonti» è solo riferita dall'utente o non è leggibile, `CONFLITTO_FONTI` non si usa: `DICHIARATO` o `IPOTESI` per ciò che l'utente riferisce, `NON_VERIFICABILE` per il documento inaccessibile, `VERIFICATO` per ciò che dice il testo esaminato.
 
 ## Date
@@ -45,7 +45,7 @@ Ogni evidenza ha `source`, `date`, `type` (`documento`, `export_sistema`, `repor
 ## Dati assenti e cifre
 - Un dato non fornito è `null`, con la `resolution` che dice cosa serve; mai un segnaposto («n.d.», «non indicato», «da definire», «da confermare», «TBD», «-») né `0`. Un segnaposto è rifiutato quando è l'intero valore del campo; nell'intestazione (`committente`, `perimetro`, `autore`, `revisore`) sono rifiutati anche i valori supposti scritti dentro una frase («impresa X (non indicata)», «intera impresa (da confermare)»).
 - Un campo che l'utente non ha fornito resta `null` (con motivo dove previsto): il validatore non esige un testo che l'utente non ha dato, e l'esito non è `COMPLETO` se quel dato serve.
-- Cifre, importi, soglie e durate stanno solo nei campi numerici (`value`, `unit`, `period` o `horizon`, `reported_value`), mai nei testi (`title`, `description`, `definition`, `evidence.source`).
+- Cifre, importi, soglie e durate stanno solo nei campi numerici (`value`, `unit`, `period` o `horizon`, `reported_value`, `reported_date`), mai nei testi (`title`, `description`, `definition`, `evidence.source`).
 
 ## Perimetro
 `perimetro` riporta soltanto ciò che l'utente ha detto, senza completarlo. Ignoto: `null`. Noto in parte («il nuovo gestionale», «l'impresa conserviera»): il testo dell'utente, con la parte mancante in `outcome_reason` e `pending_decisions`. Confine: «il nuovo sistema» senza processo, unità né oggetto = `null`; «nuovo gestionale» o «impresa conserviera» = perimetro parziale.

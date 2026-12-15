@@ -7,6 +7,7 @@ SKILLS = {
     "digital-architecture-planner": ("validate_architecture.py", "example-architecture.json", "requirements"),
     "digital-process-designer": ("validate_process.py", "example-process.json", "processes"),
     "digital-maturity-assessor": ("validate_assessment.py", "example-assessment.json", "items"),
+    "digital-roadmap-designer": ("validate_roadmap.py", "example-roadmap.json", "initiatives"),
 }
 
 

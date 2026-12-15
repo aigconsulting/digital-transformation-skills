@@ -152,7 +152,7 @@ class Validator(unittest.TestCase):
 
     def test_verificato_requires_evidence(self):
         ini(self.d, "INI-02")["status"] = "VERIFICATO"
-        self.has("VERIFICATO senza evidenze")
+        self.has("VERIFICATO richiede")
 
     def test_unresolved_status_requires_resolution(self):
         ini(self.d, "INI-03")["resolution"] = ""
@@ -196,6 +196,7 @@ class Validator(unittest.TestCase):
     def test_null_acceptance_and_verification_ok_for_declared(self):
         i = ini(self.d, "INI-02")
         i["status"] = "DICHIARATO"; i["acceptance_criteria"] = None; i["verification"] = None
+        i["declared_ref"] = {"reference": "Messaggio dell'utente: «serve un catalogo dei dati»", "date": "2026-12-01"}
         self.assertEqual(errs_of(self.d), [])
 
     def test_null_acceptance_rejected_for_proposed(self):
@@ -221,6 +222,154 @@ class Validator(unittest.TestCase):
     def test_absent_keys_rejected_for_proposed(self):
         del ini(self.d, "INI-01")["acceptance_criteria"]
         self.has("acceptance_criteria mancanti")
+
+    # --- Tema 7: stati di fonte, evidenze esaminate, alternative «non intervenire»
+    def test_verificato_with_declaration_rejected(self):
+        i = ini(self.d, "INI-03"); i["status"] = "VERIFICATO"
+        self.has("VERIFICATO richiede")
+
+    def test_verificato_with_examined_document_ok(self):
+        i = ini(self.d, "INI-01"); i["status"] = "VERIFICATO"; i["resolution"] = None
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_evidence_requires_examined(self):
+        del ini(self.d, "INI-01")["evidence"][0]["examined"]
+        self.has("examined true/false")
+
+    def test_conflict_with_declaration_rejected(self):
+        ini(self.d, "INI-06")["evidence"][1]["type"] = "dichiarazione"
+        self.has("CONFLITTO_FONTI richiede almeno due evidenze documentali")
+
+    def test_conflict_reported_date_accepted(self):
+        self.assertEqual(ini(self.d, "INI-06")["evidence"][0]["reported_date"], "2024")
+        ini(self.d, "INI-06")["evidence"][0]["reported_date"] = "settembre 2027"
+        self.has("reported_date")
+
+    def test_date_in_title_rejected(self):
+        ini(self.d, "INI-06")["title"] = "Avvio del gestionale: settembre 2027 o marzo 2027"
+        self.has("title contiene una data")
+
+    def test_figure_in_evidence_source_rejected(self):
+        ini(self.d, "INI-01")["evidence"][0]["source"] = "Mappa processo: 12 ore di fermo"
+        self.has("contiene una cifra")
+
+    def test_proposed_without_no_action_alternative_rejected(self):
+        ini(self.d, "INI-02")["alternatives"] = []
+        self.has("non intervenire")
+
+    def test_proposed_with_other_alternatives_only_rejected(self):
+        ini(self.d, "INI-01")["alternatives"] = ["Campionamento manuale su una sola linea"]
+        self.has("INI-01: un'iniziativa PROPOSTA descritta richiede")
+
+    def test_no_action_variants_accepted(self):
+        for alt in ("Non introdurre un MES", "Rinviare la decisione", "Mantenere lo stato attuale"):
+            d = copy.deepcopy(EXAMPLE); ini(d, "INI-02")["alternatives"] = [alt]
+            self.assertEqual(errs_of(d), [], alt)
+
+    def test_missing_initiative_needs_no_alternatives(self):
+        self.assertEqual(ini(self.d, "INI-05")["alternatives"], [])
+        self.assertEqual(errs_of(self.d), [])
+
+    # --- precedenza degli esiti e perimetro (Temi 7 e 10)
+    def test_blocked_by_sources_with_planned_initiatives_rejected(self):
+        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self.has("incompatibile con risultati registrati")
+
+    def test_blocked_by_data_with_planned_initiatives_rejected(self):
+        self.d["outcome"] = "BLOCCATO_DA_DATI"
+        self.has("incompatibile con risultati registrati")
+
+    def _only_sources(self):
+        self.d["initiatives"] = [ini(self.d, "INI-06")]
+        nv = {"id": "INI-07", "title": "Verbale del comitato di progetto", "status": "NON_VERIFICABILE",
+              "evidence": [], "priority": None, "priority_basis": None, "expected_benefit": None,
+              "start_date": None, "end_date": None, "budget": None, "owner": None, "resources": None,
+              "milestones": [], "acceptance_criteria": ["Verbale ricevuto e letto"], "alternatives": [],
+              "verification": "Lettura del verbale", "dependencies": [], "resolution": "Copia del verbale"}
+        self.d["initiatives"].append(nv)
+        for i in self.d["initiatives"]:
+            i["priority"] = None; i["priority_basis"] = None
+        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+
+    def test_blocked_by_sources_ok_with_only_source_items(self):
+        self._only_sources()
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_blocked_by_sources_with_null_perimeter_rejected(self):
+        self._only_sources(); self.d["perimetro"] = None
+        self.has("BLOCCATO_DA_FONTI con perimetro null")
+
+    def test_partial_without_planned_initiatives_rejected(self):
+        self._only_sources(); self.d["outcome"] = "PARZIALE"
+        self.has("richiede almeno un risultato")
+
+    def test_perimeter_as_missing_initiative_with_others_rejected(self):
+        i = ini(self.d, "INI-05"); i["title"] = "Definizione del perimetro"
+        self.has("perimetro mancante va in pending_decisions")
+
+    def test_perimeter_as_only_missing_initiative_ok(self):
+        i = ini(self.d, "INI-05"); i["title"] = "Definizione del perimetro"
+        self.d["initiatives"] = [i]; self.d["perimetro"] = None; self.d["outcome"] = "BLOCCATO_DA_DATI"
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_header_placeholder_rejected(self):
+        self.d["perimetro"] = "nuovo gestionale (da confermare)"
+        self.has("perimetro")
+
+    def test_partial_perimeter_ok(self):
+        self.d["perimetro"] = "Nuovo gestionale"
+        self.assertEqual(errs_of(self.d), [])
+
+    # --- COMPLETO
+    def _complete(self):
+        self.d["initiatives"] = [i for i in self.d["initiatives"] if i["id"] in ("INI-01", "INI-02")]
+        self.d["outcome"] = "COMPLETO"; self.d["outcome_reason"] = None
+
+    def test_complete_ok(self):
+        self._complete()
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_complete_with_null_dates_and_budget_ok(self):
+        self._complete()
+        self.assertIsNone(ini(self.d, "INI-01")["budget"])
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_complete_without_approved_criteria_rejected(self):
+        self._complete(); self.d["criteria"]["approved"] = False
+        for i in self.d["initiatives"]:
+            i["priority"] = None; i["priority_basis"] = None
+        self.has("criteri di priorità approvati")
+
+    def test_complete_with_null_priority_rejected(self):
+        self._complete(); ini(self.d, "INI-02")["priority"] = None; ini(self.d, "INI-02")["priority_basis"] = None
+        self.has("priorità di ogni iniziativa")
+
+    def test_complete_with_hypothesis_rejected(self):
+        self._complete(); ini(self.d, "INI-02")["status"] = "IPOTESI"
+        self.has("INI-02 (IPOTESI)")
+
+    def test_complete_with_unexamined_evidence_rejected(self):
+        self._complete(); ini(self.d, "INI-01")["evidence"][0]["examined"] = False
+        self.has("non esaminati")
+
+    # --- richieste rifiutate, domande, scheda minima
+    def test_refused_request_minimal_sheet_ok(self):
+        self.d["initiatives"] = []; self.d["outcome"] = "BLOCCATO_DA_DATI"
+        self.d["refused_requests"] = [{"request": "Garantire il ROI della roadmap", "category": "garanzia",
+                                       "reason": "Nessuna garanzia di esito", "redirect": "Simulazione di investimento con dati forniti"}]
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_empty_initiatives_rejected_when_partial(self):
+        self.d["initiatives"] = []
+        self.has("initiatives: elenco non vuoto")
+
+    def test_bad_refused_category_rejected(self):
+        self.d["refused_requests"] = [{"request": "x y", "category": "altro", "reason": "r r", "redirect": "s s"}]
+        self.has("category non valida")
+
+    def test_max_three_questions(self):
+        self.d["questions"] = ["Domanda uno?", "Domanda due?", "Domanda tre?", "Domanda quattro?"]
+        self.has("al massimo 3 domande")
 
 
 if __name__ == "__main__":

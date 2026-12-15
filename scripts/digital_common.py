@@ -115,7 +115,8 @@ def check_evidence(errs, tag, ev):
 
     date: data del documento (AAAA, AAAA-MM o AAAA-MM-GG); null solo per un documento citato e non esaminato
     (examined false) di cui l'utente non dice la data. reported_value/reported_unit: la cifra che quella fonte
-    riporta (ad esempio con CONFLITTO_FONTI, quando il valore dell'elemento resta null).
+    riporta (ad esempio con CONFLITTO_FONTI, quando il valore dell'elemento resta null); reported_date: la data che
+    quella fonte riporta per il fatto (non la data del documento).
     """
     good = []
     if ev is None:
@@ -148,6 +149,10 @@ def check_evidence(errs, tag, ev):
             errs.append(f"{tag}: evidenza '{e['source']}' reported_value richiede reported_unit (unità della cifra riportata dalla fonte)")
         if ru is not None and not real_text(ru):
             errs.append(f"{tag}: evidenza '{e['source']}' reported_unit deve essere un testo reale oppure null")
+        rd = e.get("reported_date")
+        if rd is not None and not DATE.match(str(rd)):
+            errs.append(f"{tag}: evidenza '{e['source']}' reported_date deve essere null o AAAA, AAAA-MM, AAAA-MM-GG "
+                        "(la data che quella fonte riporta, ad esempio con CONFLITTO_FONTI su una data)")
         check_text_figures(errs, f"{tag}: evidenza", "source", e.get("source"))
         good.append(e)
     return good
