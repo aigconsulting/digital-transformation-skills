@@ -134,7 +134,7 @@ def validate(doc):
     constraints, gaps, criteria, options = (sections[n] for n in ("constraints", "gaps", "criteria", "options"))
 
     all_ids = set()
-    all_statuses, essential, any_unexamined = [], [], False
+    all_statuses, any_unexamined = [], False
     unverifiable_reqs = 0
     # per COMPLETO: requisiti e vincoli sono scelte o dichiarazioni dell'organizzazione (anche DICHIARATO);
     # TCO e lacune sullo stato attuale sono fatti (VERIFICATO)
@@ -172,7 +172,7 @@ def validate(doc):
         good = collect_ev(tag, r)
         st = _check_status(errs, tag, r, good, OBSERVATION_STATUSES)
         _check_value(errs, tag, r, st, False, False)
-        all_statuses.append(st); essential.append(st)
+        all_statuses.append(st)
         choices.append((tag, st, r)); any_third = any_third or third_party(r)
 
     con_ids = {c.get("id") for c in constraints if isinstance(c, dict) and c.get("id")}
@@ -190,7 +190,7 @@ def validate(doc):
         good = collect_ev(tag, c)
         st = _check_status(errs, tag, c, good, OBSERVATION_STATUSES)
         _check_value(errs, tag, c, st, False, False)
-        all_statuses.append(st); essential.append(st)
+        all_statuses.append(st)
         choices.append((tag, st, c)); any_third = any_third or third_party(c)
 
     for g in gaps:
@@ -304,7 +304,7 @@ def validate(doc):
             good = collect_ev(ttag, tco)
             ts = _check_status(errs, ttag, tco, good, OBSERVATION_STATUSES)
             _check_value(errs, ttag, tco, ts, True, True)
-            all_statuses.append(ts); essential.append(ts)
+            all_statuses.append(ts)
             facts.append((ttag, ts, tco)); any_third = any_third or third_party(tco)
 
     # dipendenze fra opzioni: nessun ciclo
@@ -335,8 +335,10 @@ def validate(doc):
         bad = sorted({s for s in all_statuses if s in INCOMPLETE})
         if bad:
             errs.append(f"outcome COMPLETO incompatibile con elementi {_fmt(bad)}: usare PARZIALE, BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI")
-        if "IPOTESI" in essential:
-            errs.append("outcome COMPLETO incompatibile con requisiti, vincoli o TCO soltanto IPOTESI")
+        # requisiti e vincoli: scelte o dichiarazioni (anche DICHIARATO); un vincolo normativo IPOTESI con rinvio
+        # allo specialista non impedisce COMPLETO; un requisito IPOTESI sì
+        complete_states(errs, "requisiti e vincoli (IPOTESI ammessa solo per un vincolo normativo con rinvio allo specialista "
+                        "nella resolution)", choices, {"VERIFICATO", "DICHIARATO", "NON_APPLICABILE"}, normative_hypothesis)
         if any_unexamined:
             errs.append("outcome COMPLETO incompatibile con evidenze non esaminate (examined false)")
         if unverifiable_reqs:

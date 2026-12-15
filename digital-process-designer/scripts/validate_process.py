@@ -134,7 +134,7 @@ def validate(doc):
         sections[n] for n in ("bottlenecks", "kpis", "targets", "requirements", "constraints", "options"))
 
     all_ids = set()
-    all_statuses, essential, any_unexamined = [], [], False
+    all_statuses, any_unexamined = [], False
     # per COMPLETO: processi, passi e KPI sono fatti (VERIFICATO); vincoli e requisiti possono essere
     # dichiarazioni o scelte dell'organizzazione (anche DICHIARATO)
     facts, has_result, any_third = [], False, False
@@ -152,8 +152,10 @@ def validate(doc):
         return good
 
     proc_ids, step_ids, step_proc = set(), set(), {}
-    steps_incomplete_fields = False
+    # COMPLETO: almeno un passo per processo con attori, input e output non null (non ogni passo)
+    processes_without_full_step = []
     process_without_steps = False
+    constraint_items = []
     for p in processes:
         if isinstance(p, dict):
             if p.get("id"):
@@ -173,7 +175,7 @@ def validate(doc):
         check_text_figures(errs, ptag, "title", p.get("title"))
         good = collect_ev(ptag, p)
         st = _check_status(errs, ptag, p, good, OBSERVATION_STATUSES)
-        all_statuses.append(st); essential.append(st)
+        all_statuses.append(st)
         facts.append((ptag, st, p)); any_third = any_third or third_party(p)
         steps = p.get("steps")
         if not isinstance(steps, list):
@@ -181,6 +183,8 @@ def validate(doc):
             continue
         if not steps:
             process_without_steps = True
+        if not any(isinstance(s, dict) and all(s.get(n) is not None for n in ("actors", "inputs", "outputs")) for s in steps):
+            processes_without_full_step.append(ptag)
         for s in steps:
             if not isinstance(s, dict):
                 errs.append(f"{ptag}: ogni passo deve essere un oggetto")
@@ -192,11 +196,9 @@ def validate(doc):
             check_text_figures(errs, stag, "description", s.get("description"))
             for name in ("actors", "inputs", "outputs", "controls", "exceptions"):
                 _text_list_or_null(errs, stag, name, s.get(name))
-            if any(s.get(n) is None for n in ("actors", "inputs", "outputs")):
-                steps_incomplete_fields = True
             good = collect_ev(stag, s)
             ss = _check_status(errs, stag, s, good, OBSERVATION_STATUSES)
-            all_statuses.append(ss); essential.append(ss)
+            all_statuses.append(ss)
             facts.append((stag, ss, s)); any_third = any_third or third_party(s)
             has_result = has_result or ss in RESULT_STATUSES
 
@@ -248,7 +250,7 @@ def validate(doc):
         st = _check_status(errs, tag, k, good, OBSERVATION_STATUSES)
         if _check_value(errs, tag, k, st, True, True):
             any_value = True
-        all_statuses.append(st); essential.append(st)
+        all_statuses.append(st)
         facts.append((tag, st, k)); any_third = any_third or third_party(k)
         has_result = has_result or st in RESULT_STATUSES
 
@@ -323,8 +325,9 @@ def validate(doc):
         good = collect_ev(tag, c)
         st = _check_status(errs, tag, c, good, OBSERVATION_STATUSES)
         _check_value(errs, tag, c, st, False, False)
-        all_statuses.append(st); essential.append(st)
+        all_statuses.append(st)
         any_third = any_third or third_party(c)
+        constraint_items.append((tag, st, c))
 
     for o in options:
         if not isinstance(o, dict):
@@ -400,14 +403,17 @@ def validate(doc):
         bad = sorted({s for s in all_statuses if s in INCOMPLETE})
         if bad:
             errs.append(f"outcome COMPLETO incompatibile con elementi {_fmt(bad)}: usare PARZIALE, BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI")
-        if "IPOTESI" in essential:
-            errs.append("outcome COMPLETO incompatibile con processi, passi, KPI o vincoli soltanto IPOTESI")
+        # vincoli: dichiarazioni dell'organizzazione (anche DICHIARATO); un vincolo normativo IPOTESI con rinvio
+        # allo specialista non impedisce COMPLETO (il guardrail chiede proprio di registrarlo così)
+        complete_states(errs, "i vincoli (IPOTESI ammessa solo per un vincolo normativo con rinvio allo specialista nella resolution)",
+                        constraint_items, {"VERIFICATO", "DICHIARATO", "NON_APPLICABILE"}, normative_hypothesis)
         if any_unexamined:
             errs.append("outcome COMPLETO incompatibile con evidenze non esaminate (examined false)")
         if process_without_steps:
             errs.append("outcome COMPLETO richiede almeno un passo AS-IS per ogni processo")
-        if steps_incomplete_fields:
-            errs.append("outcome COMPLETO richiede attori, input e output (non null) per ogni passo AS-IS")
+        if processes_without_full_step and not process_without_steps:
+            errs.append("outcome COMPLETO richiede, per ogni processo, almeno un passo AS-IS con attori, input e output non null: "
+                        + _fmt(processes_without_full_step))
         if not any_value:
             errs.append("outcome COMPLETO richiede almeno un KPI di baseline con value fornito")
         if not requirements:

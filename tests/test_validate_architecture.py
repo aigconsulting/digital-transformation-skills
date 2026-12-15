@@ -507,10 +507,19 @@ class Validator(unittest.TestCase):
         d = self._complete_doc(); find(d, "requirements", "REQ-02")["status"] = "DA_CONFERMARE"
         self.assertTrue(any("DA_CONFERMARE" in e for e in vz.validate(d)))
 
-    def test_complete_with_only_ipotesi_constraint_rejected(self):
-        d = self._complete_doc(); d["constraints"] = [find(EXAMPLE, "constraints", "CON-02")]
+    def test_complete_with_normative_hypothesis_constraint_ok(self):
+        # tema 5: il vincolo normativo IPOTESI con rinvio allo specialista non impedisce COMPLETO
+        d = self._complete_doc(); d["constraints"] = [copy.deepcopy(find(EXAMPLE, "constraints", "CON-02"))]
         find(d, "options", "OPT-02")["constraints_refs"] = ["CON-02"]
-        self.assertTrue(any("soltanto IPOTESI" in e for e in vz.validate(d)))
+        self.assertEqual(vz.validate(d), [])
+
+    def test_complete_with_other_hypothesis_rejected(self):
+        d = self._complete_doc(); c = copy.deepcopy(find(EXAMPLE, "constraints", "CON-02")); c["category"] = "tecnico"
+        d["constraints"] = [c]; find(d, "options", "OPT-02")["constraints_refs"] = ["CON-02"]
+        self.assertTrue(any("requisiti e vincoli" in e and "CON-02" in e for e in vz.validate(d)))
+        d = self._complete_doc(); r = find(d, "requirements", "REQ-02")
+        r.update(status="IPOTESI", declared_ref=None, value=None, unit=None, source=None)
+        self.assertTrue(any("requisiti e vincoli" in e and "REQ-02" in e for e in vz.validate(d)))
 
     def test_complete_without_verification_rejected(self):
         d = self._complete_doc(); find(d, "requirements", "REQ-01")["verification"] = None

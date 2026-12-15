@@ -514,11 +514,30 @@ class Validator(unittest.TestCase):
 
     def test_complete_with_ipotesi_step_rejected(self):
         d = self._complete_doc(); s = step(d, "STP-03"); s.update(status="IPOTESI", evidence=[], resolution="x reale")
-        self.assertTrue(any("soltanto IPOTESI" in e for e in vp.validate(d)))
+        self.assertTrue(any("processi, passi e KPI (fatti)" in e and "STP-03" in e for e in vp.validate(d)))
 
-    def test_complete_with_null_actors_inputs_outputs_rejected(self):
-        d = self._complete_doc(); step(d, "STP-03")["actors"] = None
+    def test_complete_with_one_full_step_per_process_ok(self):
+        # tema 5: basta un passo per processo con attori, input e output (passo 10 di SKILL.md)
+        d = self._complete_doc(); step(d, "STP-03")["actors"] = None; step(d, "STP-02")["outputs"] = None
+        self.assertEqual(vp.validate(d), [])
+
+    def test_complete_with_no_full_step_rejected(self):
+        d = self._complete_doc()
+        for sid in ("STP-01", "STP-02", "STP-03"):
+            step(d, sid)["actors"] = None
         self.assertTrue(any("attori, input e output" in e for e in vp.validate(d)))
+
+    def test_complete_with_normative_hypothesis_constraint_ok(self):
+        # il vincolo normativo IPOTESI con rinvio allo specialista non impedisce COMPLETO
+        d = self._complete_doc(); d["constraints"].append(copy.deepcopy(find(EXAMPLE, "constraints", "CON-02")))
+        self.assertEqual(vp.validate(d), [])
+
+    def test_complete_with_other_hypothesis_constraint_rejected(self):
+        d = self._complete_doc(); c = copy.deepcopy(find(EXAMPLE, "constraints", "CON-02"))
+        c["category"] = "tecnico"; d["constraints"].append(c)
+        self.assertTrue(any("i vincoli" in e and "CON-02" in e for e in vp.validate(d)))
+        c["category"] = "normativo"; c["resolution"] = "Da approfondire"
+        self.assertTrue(any("i vincoli" in e and "CON-02" in e for e in vp.validate(d)))
 
     def test_complete_without_steps_rejected(self):
         d = self._complete_doc(); d["processes"][0]["steps"] = []
