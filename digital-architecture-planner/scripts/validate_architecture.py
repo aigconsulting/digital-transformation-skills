@@ -26,6 +26,7 @@ REQ_CATEGORIES = ["capacita", "integrazione", "dati", "interoperabilita", "sicur
                   "prestazioni", "continuita", "altro"]
 CONSTRAINT_CATEGORIES = ["normativo", "budget", "tempi", "tecnico", "organizzativo", "contrattuale", "altro"]
 OPTION_TYPES = ["make", "buy", "ibrido", "mantenere_esistente", "non_intervenire", "altro"]
+HORIZON_UNITS = ["anni", "mesi"]
 FORBIDDEN_KEYS = {"garanzia_esito", "garanzia_risultato", "guaranteed_outcome", "success_guarantee",
                   "roi_garantito", "guaranteed_roi", "risultato_garantito", "conformita_attestata", "conformita",
                   "compliance_attested", "attested_compliance", "certificazione", "certificato", "certified",
@@ -53,8 +54,17 @@ def _check_value(errs, tag, it, st, need_period, verified_needs_value):
     """value / unit / source (/ period): null se non fornito, mai segnaposto né 0 inventato. Restituisce True se value fornito."""
     val, unit, src = it.get("value"), it.get("unit"), it.get("source")
     per = it.get("period") if need_period else None
+    # horizon: durata dichiarata nella fonte («su tre anni») senza date di inizio e fine; ammessa al posto di period
+    horizon = it.get("horizon") if need_period else None
+    if horizon is not None:
+        if (not isinstance(horizon, dict) or not _is_num(horizon.get("value")) or horizon["value"] <= 0
+                or horizon.get("unit") not in HORIZON_UNITS):
+            errs.append(f"{tag}: horizon deve essere null oppure {{\"value\": numero > 0, \"unit\": {' | '.join(HORIZON_UNITS)}}}")
+        elif it.get("value") is None:
+            errs.append(f"{tag}: horizon ammesso solo con un value (l'orizzonte del costo indicato dalla fonte)")
     _text_or_null(errs, tag, "unit", unit)
     _text_or_null(errs, tag, "source", src)
+    check_text_figures(errs, tag, "source", src)
     if per is not None:
         if (not isinstance(per, dict) or not DATE.match(str(per.get("from", "")))
                 or not DATE.match(str(per.get("to", "")))):
@@ -76,9 +86,10 @@ def _check_value(errs, tag, it, st, need_period, verified_needs_value):
         errs.append(f"{tag}: value valorizzato richiede unit (unità di misura)")
     if not _real_text(src):
         errs.append(f"{tag}: value valorizzato richiede source (fonte del dato)")
-    if need_period and per is None and st not in PERIODLESS_STATUSES:
-        errs.append(f"{tag}: value valorizzato richiede period (periodo di riferimento); "
-                    "period null è ammesso solo per una cifra DICHIARATO o DA_CONFERMARE senza periodo indicato (mai VERIFICATO)")
+    if need_period and per is None and horizon is None and st not in PERIODLESS_STATUSES:
+        errs.append(f"{tag}: value valorizzato richiede period (periodo di riferimento) oppure horizon (durata scritta nella fonte, "
+                    "ad esempio {\"value\": 3, \"unit\": \"anni\"}); period e horizon null sono ammessi solo per una cifra "
+                    "DICHIARATO o DA_CONFERMARE senza periodo indicato (mai VERIFICATO)")
     return True
 
 

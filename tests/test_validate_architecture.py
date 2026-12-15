@@ -340,9 +340,29 @@ class Validator(unittest.TestCase):
         self.assertFalse(any("richiede period" in e for e in self.errs()))  # DICHIARATO: period null ammesso
 
     def test_tco_verificato_requires_period(self):
-        t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"; t["period"] = None
+        t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"; t["period"] = None; t["horizon"] = None
         t["evidence"] = [{"source": "Preventivo (sintetico)", "date": "2026-11-30", "type": "documento", "examined": True}]
         self.has("richiede period")
+
+    def test_tco_verificato_with_horizon_ok(self):
+        # «su tre anni» senza date: la durata va in horizon (tema 3)
+        t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"; t["period"] = None
+        t["horizon"] = {"value": 3, "unit": "anni"}
+        t["evidence"] = [{"source": "Preventivo, testo incollato (sintetico)", "date": "2026-11-12", "type": "documento", "examined": True}]
+        self.ok()
+
+    def test_horizon_shape_rejected(self):
+        for bad in ({"value": 0, "unit": "anni"}, {"value": 3, "unit": "trimestri"}, "tre anni", {"value": "3", "unit": "anni"}):
+            self.setUp(); self.opt("OPT-02")["tco"]["horizon"] = bad
+            self.has("horizon deve essere null")
+
+    def test_horizon_without_value_rejected(self):
+        t = self.opt("OPT-01")["tco"]; t["horizon"] = {"value": 3, "unit": "anni"}
+        self.has("horizon ammesso solo con un value")
+
+    def test_duration_in_text_rejected(self):
+        self.opt("OPT-02")["tco"]["source"] = "Preventivo su 3 anni"
+        self.has("contiene una cifra")
 
     def test_tco_verificato_with_examined_quote_ok(self):
         t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"

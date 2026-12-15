@@ -41,7 +41,7 @@
   "kpis": [
     {"id": "KPI-01", "title": "Tempo medio fra firma del modulo e registrazione dell'ordine", "category": "tempo_ciclo", "process_ref": "PRC-01", "step_ref": "STP-02",
      "definition": "Giorni lavorativi fra la firma della richiesta e la registrazione nel gestionale", "numerator": null, "denominator": null,
-     "value": 2, "unit": "giorni lavorativi", "period": {"from": "2026-09", "to": "2026-11"}, "source": "Stima del responsabile acquisti (sintetica)",
+     "value": 2, "unit": "giorni lavorativi", "period": {"from": "2026-09", "to": "2026-11"}, "sample_size": null, "source": "Stima del responsabile acquisti (sintetica)",
      "status": "DICHIARATO", "evidence": [],
      "declared_ref": {"reference": "Messaggio del responsabile acquisti del 2026-11-27 (sintetico)", "date": "2026-11-27"},
      "resolution": "Rilevazione su un campione di ordini con date di firma e di registrazione"},

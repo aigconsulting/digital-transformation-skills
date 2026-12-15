@@ -79,7 +79,7 @@
      "criteria_notes": [],
      "risks": [{"id": "RSK-02", "description": "Dipendenza dalle interfacce di terze parti per lo scambio con l'ERP", "status": "IPOTESI", "evidence": [],
                 "resolution": "Analisi delle condizioni di accesso alle interfacce con lo specialista"}],
-     "tco": {"status": "DICHIARATO", "value": 42000, "unit": "EUR", "period": {"from": "2027", "to": "2029"},
+     "tco": {"status": "DICHIARATO", "value": 42000, "unit": "EUR", "period": null, "horizon": {"value": 3, "unit": "anni"},
              "source": "Preventivo indicativo citato dall'utente (sintetico)", "evidence": [],
              "declared_ref": {"reference": "Messaggio dell'utente del 2026-11-30 sul preventivo indicativo (sintetico)", "date": "2026-11-30"},
              "resolution": "Copia del preventivo con le voci di costo e le condizioni"},

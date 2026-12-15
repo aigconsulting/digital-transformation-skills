@@ -31,7 +31,7 @@
 | Ipotesi | Almeno una per opzione (tranne non intervenire), con stato e risoluzione |
 | Note per criterio | Fatti, non giudizi |
 | Rischi | Descrizione, stato, risoluzione |
-| TCO | `status`, `value`, `unit`, `period`, `source`; `MANCANTE` con tutto `null` se ignoto |
+| TCO | `status`, `value`, `unit`, `period` o `horizon` (durata scritta nella fonte, ad esempio 3 anni, senza date inventate), `source`; `MANCANTE` con tutto `null` se ignoto |
 | Criteri di verifica | Elenco reale, con verifica specialistica (sicurezza, protezione dati, accessibilità, infrastruttura) |
 
 **Decisioni pendenti**: approvazione della scheda e dei criteri, fonti primarie, verifiche specialistiche, scelta dell'opzione (spetta al committente).

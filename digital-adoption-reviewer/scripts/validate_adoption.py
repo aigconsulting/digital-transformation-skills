@@ -89,6 +89,20 @@ def validate(doc):
         val, unit, per, src = it.get("value"), it.get("unit"), it.get("period"), it.get("source")
         _text_or_null(errs, tag, "unit", unit)
         _text_or_null(errs, tag, "source", src)
+        check_text_figures(errs, tag, "source", src)
+        # as_of: data alla quale la fonte riporta un conteggio cumulativo («registro chiuso il ...»), come scritta
+        as_of = it.get("as_of")
+        if as_of is not None and not DATE.match(str(as_of)):
+            errs.append(f"{tag}: as_of deve essere null o una data AAAA, AAAA-MM, AAAA-MM-GG scritta nella fonte (mai calcolata)")
+        if as_of is not None and val is None:
+            errs.append(f"{tag}: as_of ammesso solo con un value (data alla quale la fonte riporta il conteggio)")
+        # denominator_value: il totale di riferimento indicato dalla fonte («38 su 40 abilitati»), stessa unità di value
+        den = it.get("denominator_value")
+        if den is not None:
+            if not _is_num(den) or den <= 0:
+                errs.append(f"{tag}: denominator_value deve essere un numero > 0 oppure null (il totale indicato dalla fonte, stessa unità di value)")
+            if val is None:
+                errs.append(f"{tag}: denominator_value ammesso solo con un value (nessun totale senza la cifra a cui si riferisce)")
         bounds = None
         if per is not None:
             if (not isinstance(per, dict) or not DATE.match(str(per.get("from", "")))
@@ -109,9 +123,10 @@ def validate(doc):
                     errs.append(f"{tag}: value valorizzato non ammesso con status {st}: ammessi {_fmt(sorted(VALUE_STATUSES))}; altrimenti null")
                 if not _real_text(unit):
                     errs.append(f"{tag}: value valorizzato richiede unit (unità di misura)")
-                if per is None and st not in PERIODLESS_STATUSES:
-                    errs.append(f"{tag}: value valorizzato richiede period (periodo di riferimento); "
-                                "period null è ammesso solo per una cifra DICHIARATO o DA_CONFERMARE senza periodo indicato (mai VERIFICATO)")
+                if per is None and as_of is None and st not in PERIODLESS_STATUSES:
+                    errs.append(f"{tag}: value valorizzato richiede period (periodo di riferimento) oppure as_of (data alla quale la fonte "
+                                "riporta un conteggio cumulativo); period null è ammesso solo per una cifra DICHIARATO o DA_CONFERMARE "
+                                "senza periodo indicato (mai VERIFICATO)")
                 if not _real_text(src):
                     errs.append(f"{tag}: value valorizzato richiede source (fonte del dato)")
         elif st == "VERIFICATO":

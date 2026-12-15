@@ -606,5 +606,20 @@ class Validator(unittest.TestCase):
         self.assertEqual(vp.validate(d), [])
 
 
+    # numerosità del campione (tema 4)
+    def test_sample_size_ok(self):
+        self.kpi("KPI-01")["sample_size"] = 60
+        self.ok()
+
+    def test_sample_size_rejected(self):
+        for bad in (0, -1, 2.5, "60", True):
+            self.setUp(); self.kpi("KPI-01")["sample_size"] = bad
+            self.has("sample_size deve essere un intero")
+
+    def test_sample_in_source_text_rejected(self):
+        self.kpi("KPI-01")["source"] = "Rilevazione su 60 ordini di novembre"
+        self.has("contiene una cifra")
+
+
 if __name__ == "__main__":
     unittest.main()

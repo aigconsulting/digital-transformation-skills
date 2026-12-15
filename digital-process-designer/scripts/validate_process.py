@@ -56,6 +56,7 @@ def _check_value(errs, tag, it, st, need_period, verified_needs_value):
     per = it.get("period") if need_period else None
     _text_or_null(errs, tag, "unit", unit)
     _text_or_null(errs, tag, "source", src)
+    check_text_figures(errs, tag, "source", src)
     if per is not None:
         if (not isinstance(per, dict) or not DATE.match(str(per.get("from", "")))
                 or not DATE.match(str(per.get("to", "")))):
@@ -234,6 +235,10 @@ def validate(doc):
             errs.append(f"{tag}: category non valida {k.get('category')!r}: ammesse {_fmt(KPI_CATEGORIES)}")
         for name in ("definition", "numerator", "denominator"):
             _text_or_null(errs, tag, name, k.get(name))
+        # sample_size: numerosità del campione indicata dalla fonte («rilevazione su 60 ordini»), mai nel testo di source
+        ss_ = k.get("sample_size")
+        if ss_ is not None and (isinstance(ss_, bool) or not isinstance(ss_, int) or ss_ <= 0):
+            errs.append(f"{tag}: sample_size deve essere un intero > 0 oppure null (numero di casi osservati indicato dalla fonte)")
         if k.get("process_ref") not in proc_ids:
             errs.append(f"{tag}: process_ref a id inesistente '{k.get('process_ref')}'")
         sr = k.get("step_ref")

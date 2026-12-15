@@ -573,8 +573,41 @@ class Validator(unittest.TestCase):
     def test_third_party_declaration_value_rejected(self):
         i = self.ind("IND-03"); i["declared_ref"]["third_party"] = True
         self.has("dichiarazione di terzi")
-        i["value"] = None; i["unit"] = None; i["source"] = None; i["period"] = None
+        i["value"] = None; i["unit"] = None; i["source"] = None; i["period"] = None; i["as_of"] = None
+        i["denominator_value"] = None
         self.ok()
+
+    # campi per i dati dell'utente (tema 4): totale di riferimento e conteggio alla data
+    def test_denominator_value_ok(self):
+        i = self.ind("IND-01"); i["denominator_value"] = 40
+        self.ok()
+
+    def test_denominator_value_rules(self):
+        self.ind("IND-01")["denominator_value"] = 0
+        self.has("denominator_value deve essere un numero > 0")
+        self.setUp(); self.ind("IND-05")["denominator_value"] = 45
+        self.has("denominator_value ammesso solo con un value")
+
+    def test_verificato_with_as_of_from_examined_register_ok(self):
+        # «Registro presenze, chiuso il 2026-11-20: persone formate 45 su 45 previste» (testo incollato)
+        i = self.ind("IND-05")
+        i.update(category="formazione", value=45, unit="persone", denominator_value=45, period=None, as_of="2026-11-20",
+                 source="Registro presenze formazione (sintetico)", status="VERIFICATO", resolution=None,
+                 evidence=[{"source": "Registro presenze formazione, testo incollato (sintetico)", "date": "2026-11-20",
+                            "type": "documento", "examined": True}])
+        self.ok()
+        i["as_of"] = None
+        self.has("oppure as_of")
+
+    def test_as_of_shape_rejected(self):
+        self.ind("IND-03")["as_of"] = "20/11/2026"
+        self.has("as_of deve essere null")
+        self.setUp(); self.ind("IND-05")["as_of"] = "2026-11-20"
+        self.has("as_of ammesso solo con un value")
+
+    def test_as_of_value_excluded_from_baseline(self):
+        self.ind("IND-01")["baseline_ref"] = "IND-03"
+        self.has("esclusa da baseline")
 
     def test_third_party_indicator_blocks_complete(self):
         d = self._complete_doc(); i = copy.deepcopy(find(EXAMPLE, "indicators", "IND-03"))

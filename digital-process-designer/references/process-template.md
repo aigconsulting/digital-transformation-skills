@@ -16,7 +16,7 @@
 
 **Colli di bottiglia**: ID, descrizione, passi collegati, KPI collegati, stato con evidenza o riferimento. Cause solo come `IPOTESI`.
 
-**KPI di baseline** ([contratto comune](../../references/digital-contract.md): definizione, numeratore/denominatore, periodo, fonte, baseline): ID, titolo, categoria (`tempo_ciclo`, `volume`, `errori`, `costo`, `qualita`, `altro`), processo e passo, definizione, `value` e `unit` (numero >= 0 o `null`; mai segnaposto né `0` inventato), `period` (`{"from","to"}` o `null`; `null` con un valore solo se DICHIARATO o DA_CONFERMARE), `source`, stato.
+**KPI di baseline** ([contratto comune](../../references/digital-contract.md): definizione, numeratore/denominatore, periodo, fonte, baseline): ID, titolo, categoria (`tempo_ciclo`, `volume`, `errori`, `costo`, `qualita`, `altro`), processo e passo, definizione, `value` e `unit` (numero >= 0 o `null`; mai segnaposto né `0` inventato), `period` (`{"from","to"}` o `null`; `null` con un valore solo se DICHIARATO o DA_CONFERMARE), `sample_size` (numerosità del campione indicata dalla fonte, o `null`), `source`, stato.
 
 **Target** (separati dalla baseline): KPI di riferimento, `value` e `unit` (stessa unità della baseline) o `null`, `period`, `planning_source` (chi, dove, quando), stato `PROPOSTA` | `DECISIONE_APPROVATA`.
 

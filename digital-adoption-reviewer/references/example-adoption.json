@@ -22,7 +22,7 @@
      "evidence": [{"source": "Export log accessi 2026-03 (sintetico)", "date": "2026-04-02", "type": "export_sistema", "examined": true}],
      "declared_ref": null, "resolution": null},
     {"id": "IND-03", "title": "Processi migrati sul nuovo gestionale", "category": "processi_migrati",
-     "definition": null, "value": 3, "unit": "processi", "period": {"from": "2026-01", "to": "2026-11"},
+     "definition": "Processi migrati sul totale dei processi previsti dal piano di migrazione", "value": 3, "unit": "processi", "denominator_value": 4, "period": null, "as_of": "2026-11-28",
      "baseline_ref": null, "source": "Dichiarazione del responsabile IT (sintetica)", "status": "DICHIARATO",
      "evidence": [], "declared_ref": {"reference": "Messaggio del responsabile IT del 2026-11-28 (sintetico)", "date": "2026-11-28"},
      "resolution": "Elenco dei processi migrati con data di passaggio in produzione"},
