@@ -219,8 +219,32 @@ class Validator(unittest.TestCase):
     def test_gap_requires_existing_requirement(self):
         self.gap("GAP-01")["related_requirements"] = ["REQ-99"]
         self.has("inesistente")
-        self.setUp(); self.gap("GAP-01")["related_requirements"] = []
+        self.setUp(); g = self.gap("GAP-01"); g["related_requirements"] = []; g["status"] = "IPOTESI"
         self.has("related_requirements richiede")
+
+    def test_gap_on_current_state_without_requirement_ok(self):
+        # tema 9: «il gestionale attuale non ha interfacce verso l'ERP», nessun requisito ancora noto
+        g = self.gap("GAP-01"); g["related_requirements"] = []
+        g["resolution"] = "Requisito di integrazione da definire con il committente"
+        self.ok()
+        for o in self.d["options"]:
+            o["gaps_addressed"] = [x for x in o["gaps_addressed"] if x != "GAP-01"]
+        g["resolution"] = None
+        self.has("lacuna senza requisito collegato")
+
+    def test_gap_without_requirement_blocks_complete(self):
+        d = self._complete_doc()
+        d["gaps"] = [{"id": "GAP-09", "description": "Il gestionale attuale non espone interfacce verso l'ERP",
+                      "related_requirements": [], "status": "VERIFICATO",
+                      "evidence": [{"source": "Inventario IT, testo incollato (sintetico)", "date": "2026-10-15",
+                                    "type": "documento", "examined": True}],
+                      "declared_ref": None, "resolution": "Requisito di integrazione da definire"}]
+        self.assertTrue(any("lacune senza requisito collegato" in e for e in vz.validate(d)))
+
+    def test_satisfies_requirements_renamed(self):
+        # tema 8: «soddisfa» era un giudizio tecnico implicito; targets_requirements = requisiti che l'opzione intende coprire
+        o = self.opt("OPT-02"); o["satisfies_requirements"] = o.pop("targets_requirements")
+        self.has("satisfies_requirements non è più ammesso")
 
     def test_empty_optional_sections_ok(self):
         self.d["constraints"] = []; self.d["gaps"] = []
@@ -275,8 +299,8 @@ class Validator(unittest.TestCase):
         self.has("type non valido")
 
     def test_option_unknown_requirement_rejected(self):
-        self.opt("OPT-01")["satisfies_requirements"] = ["REQ-99"]
-        self.has("satisfies_requirements a id inesistente")
+        self.opt("OPT-01")["targets_requirements"] = ["REQ-99"]
+        self.has("targets_requirements a id inesistente")
 
     def test_option_unknown_constraint_and_gap_rejected(self):
         self.opt("OPT-01")["constraints_refs"] = ["CON-99"]; self.has("constraints_refs a id inesistente")

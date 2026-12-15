@@ -139,6 +139,7 @@ def validate(doc):
     # per COMPLETO: requisiti e vincoli sono scelte o dichiarazioni dell'organizzazione (anche DICHIARATO);
     # TCO e lacune sullo stato attuale sono fatti (VERIFICATO)
     choices, facts, any_third = [], [], False
+    gaps_without_req = []
 
     def new_id(tag, i):
         if not i or i in all_ids:
@@ -202,9 +203,17 @@ def validate(doc):
         if not _real_text(g.get("description")):
             errs.append(f"{tag}: description mancante")
         check_text_figures(errs, tag, "description", g.get("description"))
-        _id_list(errs, tag, "related_requirements", g.get("related_requirements"), req_ids, 1)
         good = collect_ev(tag, g)
         gs = _check_status(errs, tag, g, good, OBSERVATION_STATUSES)
+        # lacuna sullo stato attuale senza requisito ancora noto (tema 9): elenco vuoto ammesso solo per uno stato
+        # attuale DICHIARATO o VERIFICATO, con resolution che chiede il requisito; impedisce COMPLETO
+        rel = g.get("related_requirements")
+        if isinstance(rel, list) and not rel and gs in ("DICHIARATO", "VERIFICATO"):
+            gaps_without_req.append(tag)
+            if not _real_text(g.get("resolution")):
+                errs.append(f"{tag}: lacuna senza requisito collegato: resolution richiesta (il requisito da definire)")
+        else:
+            _id_list(errs, tag, "related_requirements", rel, req_ids, 1)
         all_statuses.append(gs)
         facts.append((tag, gs, g)); any_third = any_third or third_party(g)
 
@@ -245,7 +254,11 @@ def validate(doc):
             errs.append(f"{tag}: DECISIONE_APPROVATA richiede decision_ref con reference e date; senza decisione approvata dall'utente lo stato è PROPOSTA")
         for name in ("title", "description"):
             _merit(errs, tag, name, o.get(name))
-        _id_list(errs, tag, "satisfies_requirements", o.get("satisfies_requirements"), req_ids)
+        # targets_requirements: requisiti che l'opzione intende coprire (non un giudizio di soddisfacimento)
+        if "satisfies_requirements" in o:
+            errs.append(f"{tag}: satisfies_requirements non è più ammesso (giudizio tecnico implicito senza evidenza): "
+                        "usare targets_requirements, i requisiti che l'opzione intende coprire")
+        _id_list(errs, tag, "targets_requirements", o.get("targets_requirements"), req_ids)
         _id_list(errs, tag, "constraints_refs", o.get("constraints_refs"), con_ids)
         gap_ids = {g.get("id") for g in gaps if isinstance(g, dict)}
         _id_list(errs, tag, "gaps_addressed", o.get("gaps_addressed") if o.get("gaps_addressed") is not None else [], gap_ids)
@@ -350,6 +363,8 @@ def validate(doc):
         complete_states(errs, "TCO e lacune sullo stato attuale (fatti)", facts, {"VERIFICATO", "NON_APPLICABILE"})
         if any_third:
             errs.append("outcome COMPLETO incompatibile con dichiarazioni di terzi (declared_ref.third_party true): serve il documento")
+        if gaps_without_req:
+            errs.append("outcome COMPLETO incompatibile con lacune senza requisito collegato: " + _fmt(gaps_without_req))
     return errs
 
 

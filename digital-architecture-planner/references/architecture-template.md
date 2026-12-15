@@ -18,7 +18,7 @@
 
 **Vincoli**: ID, descrizione, categoria (`normativo`, `budget`, `tempi`, `tecnico`, `organizzativo`, `contrattuale`, `altro`), stato, evidenza o riferimento; per i vincoli normativi la categoria di fonte ufficiale da consultare, senza articoli né numeri.
 
-**Lacune**: ID, descrizione, requisiti collegati, stato, risoluzione.
+**Lacune**: ID, descrizione, requisiti collegati (vuoto solo per uno stato attuale `DICHIARATO` o `VERIFICATO` senza requisito ancora noto, con la risoluzione che lo chiede), stato, risoluzione.
 
 **Criteri di confronto**: ID, descrizione, stato (`DICHIARATO`, `DA_CONFERMARE`, `PROPOSTA`, `DECISIONE_APPROVATA`, `MANCANTE`). Nessun peso, punteggio o classifica.
 
@@ -26,7 +26,7 @@
 
 | Campo | Contenuto |
 |---|---|
-| Requisiti soddisfatti, lacune, vincoli | ID esistenti |
+| Requisiti che l'opzione intende coprire (`targets_requirements`, non un giudizio di soddisfacimento), lacune, vincoli | ID esistenti |
 | Dipendenze | `depends_on` (altre opzioni, nessun ciclo) e `external_dependencies` (testi) |
 | Ipotesi | Almeno una per opzione (tranne non intervenire), con stato e risoluzione |
 | Note per criterio | Fatti, non giudizi |
