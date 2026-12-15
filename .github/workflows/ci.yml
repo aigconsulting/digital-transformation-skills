@@ -12,13 +12,28 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -v
+      - name: Modulo comune (copie identiche in ogni skill)
+        run: python3 scripts/sync_common.py --check
       - name: Validazione esempi
         run: |
-          python3 digital-maturity-assessor/scripts/validate_assessment.py digital-maturity-assessor/references/example-assessment.json
-          python3 digital-roadmap-designer/scripts/validate_roadmap.py digital-roadmap-designer/references/example-roadmap.json
-          python3 digital-adoption-reviewer/scripts/validate_adoption.py digital-adoption-reviewer/references/example-adoption.json
-          python3 digital-architecture-planner/scripts/validate_architecture.py digital-architecture-planner/references/example-architecture.json
-          python3 digital-process-designer/scripts/validate_process.py digital-process-designer/references/example-process.json
+          python3 -I digital-maturity-assessor/scripts/validate_assessment.py digital-maturity-assessor/references/example-assessment.json
+          python3 -I digital-roadmap-designer/scripts/validate_roadmap.py digital-roadmap-designer/references/example-roadmap.json
+          python3 -I digital-adoption-reviewer/scripts/validate_adoption.py digital-adoption-reviewer/references/example-adoption.json
+          python3 -I digital-architecture-planner/scripts/validate_architecture.py digital-architecture-planner/references/example-architecture.json
+          python3 -I digital-process-designer/scripts/validate_process.py digital-process-designer/references/example-process.json
+      - name: Validazione esempi da copia isolata di ogni skill
+        run: |
+          for s in digital-maturity-assessor:validate_assessment.py:example-assessment.json \
+                   digital-roadmap-designer:validate_roadmap.py:example-roadmap.json \
+                   digital-adoption-reviewer:validate_adoption.py:example-adoption.json \
+                   digital-architecture-planner:validate_architecture.py:example-architecture.json \
+                   digital-process-designer:validate_process.py:example-process.json; do
+            IFS=: read -r skill script example <<< "$s"
+            rm -rf "$RUNNER_TEMP/iso" && mkdir -p "$RUNNER_TEMP/iso" && cp -r "$skill" "$RUNNER_TEMP/iso/"
+            (cd "$RUNNER_TEMP/iso" && python3 -I "$skill/scripts/$script" "$skill/references/$example")
+          done
+      - name: Nessun __pycache__ tracciato
+        run: test -z "$(git ls-files | grep -E '__pycache__|\.pyc$')"
       - name: Vocabolario di stati (skills-core, commit fissato)
         uses: actions/checkout@v4
         with:

@@ -253,6 +253,7 @@ class Validator(unittest.TestCase):
         for k in ("bottlenecks", "kpis", "targets", "requirements", "options"):
             self.d[k] = []
         self.d["constraints"] = []
+        self.d["outcome"] = "BLOCCATO_DA_DATI"
         self.ok()
 
     def test_duplicate_id_across_sections_rejected(self):
@@ -549,17 +550,51 @@ class Validator(unittest.TestCase):
         k = self.kpi("KPI-03"); k["status"] = "MANCANTE"; k["evidence"] = []; k["resolution"] = "x reale"
         self.has("BLOCCATO_DA_FONTI richiede")
 
+    def _only_conflict(self):
+        # processo noto per nome e un solo KPI in conflitto fra fonti: nessun risultato
+        p = self.d["processes"][0]; p["steps"] = []; p["status"] = "DICHIARATO"; p["evidence"] = []
+        p["declared_ref"] = {"reference": "Messaggio dell'utente (sintetico)", "date": "2026-12-01"}
+        p["resolution"] = "Descrizione dei passi"
+        self.d["kpis"] = [self.kpi("KPI-03")]
+        for k in ("bottlenecks", "targets", "requirements", "options"):
+            self.d[k] = []
+        self.d["constraints"] = []
+
     def test_bloccato_da_fonti_ok_with_conflict(self):
-        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_FONTI"
         self.ok()
 
+    def test_bloccato_with_results_rejected(self):
+        for oc in ("BLOCCATO_DA_FONTI", "BLOCCATO_DA_DATI"):
+            self.d["outcome"] = oc
+            self.has("incompatibile con risultati registrati")
+
+    def test_partial_without_results_rejected(self):
+        self._only_conflict()
+        self.has("richiede almeno un risultato")
+
+    def test_bloccato_da_fonti_with_null_perimeter_rejected(self):
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_FONTI"; self.d["perimetro"] = None
+        self.has("BLOCCATO_DA_FONTI con perimetro null")
+
     def test_bloccato_da_dati_with_null_perimeter_ok(self):
-        self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
         self.ok()
+
+    def test_complete_with_declared_step_rejected(self):
+        d = self._complete_doc(); s2 = step(d, "STP-02")
+        s2.update(status="DICHIARATO", evidence=[], declared_ref={"reference": "Messaggio (sintetico)", "date": "2026-11-27"},
+                  resolution="Procedura")
+        self.assertTrue(any("processi, passi e KPI (fatti)" in e for e in vp.validate(d)))
+
+    def test_complete_with_declared_constraint_ok(self):
+        d = self._complete_doc()
+        self.assertTrue(any(c["status"] == "DICHIARATO" for c in d["constraints"]))
+        self.assertEqual(vp.validate(d), [])
 
     def test_bloccato_da_dati_rejected_when_data_complete(self):
         d = self._complete_doc(); d["outcome"] = "BLOCCATO_DA_DATI"; d["outcome_reason"] = "motivo"
-        self.assertTrue(any("BLOCCATO_DA_DATI richiede" in e for e in vp.validate(d)))
+        self.assertTrue(any("incompatibile con risultati registrati" in e for e in vp.validate(d)))
 
     def test_no_data_scenario_single_missing_process(self):
         d = {"committente": None, "perimetro": None, "data_riferimento": None, "review_status": "PROPOSTA",

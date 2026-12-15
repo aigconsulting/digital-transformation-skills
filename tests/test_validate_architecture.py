@@ -135,7 +135,7 @@ class Validator(unittest.TestCase):
 
     def test_verificato_with_document_received_but_not_examined_rejected(self):
         self.req("REQ-01")["evidence"][0]["examined"] = False
-        self.has("non esaminato")
+        self.has("citato e non fornito non sono VERIFICATO")
 
     def test_evidence_requires_date_type_examined(self):
         self.req("REQ-01")["evidence"][0]["date"] = "01/12/2026"; self.has("source e date")
@@ -454,7 +454,26 @@ class Validator(unittest.TestCase):
         o = find(d, "options", "OPT-02"); o["gaps_addressed"] = []; o["constraints_refs"] = ["CON-01"]
         d["constraints"] = [c for c in d["constraints"] if c["id"] == "CON-01"]
         d["criteria"] = [c for c in d["criteria"] if c["id"] == "CRI-01"]
+        # il TCO è un fatto: per COMPLETO serve il preventivo esaminato e datato (VERIFICATO)
+        t = find(d, "options", "OPT-02")["tco"]
+        t.update({"status": "VERIFICATO", "declared_ref": None, "resolution": None,
+                  "evidence": [{"source": "Preventivo, testo incollato dall'utente (sintetico)", "date": "2026-11-12",
+                                "type": "documento", "examined": True}]})
         return d
+
+    def test_complete_with_declared_tco_rejected(self):
+        d = self._complete_doc(); d["options"][0]["tco"] = copy.deepcopy(find(EXAMPLE, "options", "OPT-02")["tco"])
+        self.assertTrue(any("TCO e lacune sullo stato attuale (fatti)" in e for e in vz.validate(d)))
+
+    def test_complete_with_declared_requirement_ok(self):
+        d = self._complete_doc()
+        self.assertEqual(find(d, "requirements", "REQ-02")["status"], "DICHIARATO")
+        self.assertEqual(vz.validate(d), [])
+
+    def test_complete_with_third_party_requirement_rejected(self):
+        d = self._complete_doc(); r = find(d, "requirements", "REQ-02")
+        r["declared_ref"]["third_party"] = True; r["value"] = None; r["unit"] = None
+        self.assertTrue(any("dichiarazioni di terzi" in e for e in vz.validate(d)))
 
     def test_complete_accepted_when_all_conditions_met(self):
         self.assertEqual(vz.validate(self._complete_doc()), [])
@@ -500,17 +519,34 @@ class Validator(unittest.TestCase):
         r = self.req("REQ-04"); r["status"] = "MANCANTE"; r["evidence"] = []
         self.has("BLOCCATO_DA_FONTI richiede")
 
+    def _only_conflict(self):
+        self.d["requirements"] = [r for r in self.d["requirements"] if r["id"] in ("REQ-03", "REQ-04")]
+        self.d["gaps"] = []; self.d["options"] = []
+
     def test_bloccato_da_fonti_ok_with_conflict(self):
-        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_FONTI"
         self.ok()
 
+    def test_bloccato_with_requirement_results_rejected(self):
+        for oc in ("BLOCCATO_DA_FONTI", "BLOCCATO_DA_DATI"):
+            self.d["outcome"] = oc
+            self.has("incompatibile con risultati registrati")
+
+    def test_bloccato_da_fonti_with_null_perimeter_rejected(self):
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_FONTI"; self.d["perimetro"] = None
+        self.has("BLOCCATO_DA_FONTI con perimetro null")
+
+    def test_partial_without_requirement_results_rejected(self):
+        self._only_conflict()
+        self.has("richiede almeno un risultato")
+
     def test_bloccato_da_dati_with_null_perimeter_ok(self):
-        self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
         self.ok()
 
     def test_bloccato_da_dati_rejected_when_data_complete(self):
         d = self._complete_doc(); d["outcome"] = "BLOCCATO_DA_DATI"; d["outcome_reason"] = "motivo"
-        self.assertTrue(any("BLOCCATO_DA_DATI richiede" in e for e in vz.validate(d)))
+        self.assertTrue(any("incompatibile con risultati registrati" in e for e in vz.validate(d)))
 
     def test_no_data_scenario_single_missing_requirement(self):
         d = {"committente": None, "perimetro": None, "data_riferimento": None, "review_status": "PROPOSTA",

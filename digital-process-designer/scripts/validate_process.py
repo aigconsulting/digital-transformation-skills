@@ -6,30 +6,24 @@ Controlla la forma e le regole di non-invenzione (nessun KPI, tempo o beneficio 
 nessuna scelta, nessuna garanzia); NON giudica se la mappa AS-IS è fedele, se i valori sono
 corretti o se un'opzione è realizzabile: serve revisione umana. Vocabolario di stati: skills-core 0.4.0.
 """
-import json, math, re, sys
+import json, pathlib, re, sys
 
-STATUSES = ["VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-            "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE"]
-OUTCOMES = ["COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"]
-REVIEW_STATUSES = ["PROPOSTA", "DECISIONE_APPROVATA"]
-# Processi, passi, colli di bottiglia, KPI, vincoli, rischi: osservazioni (PROPOSTA e DECISIONE_APPROVATA riservati a requisiti, target, opzioni e scheda)
-OBSERVATION_STATUSES = [s for s in STATUSES if s not in ("PROPOSTA", "DECISIONE_APPROVATA")]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from digital_common import (  # noqa: E402  (copia identica di scripts/digital_common.py)
+    STATUSES, OUTCOMES, REVIEW_STATUSES, OBSERVATION_STATUSES, VALUE_STATUSES, PERIODLESS_STATUSES, NO_RESOLUTION,
+    INCOMPLETE, RESULT_STATUSES, SOURCE_OBSTACLES, EVIDENCE_TYPES, DOCUMENTARY, PERCENT_UNITS, DATE, PLACEHOLDERS,
+    fmt as _fmt, is_num as _is_num, is_placeholder as _is_placeholder, real_text as _real_text,
+    text_or_null as _text_or_null, ref_ok as _ref_ok, bounds as _bounds, forbidden, third_party,
+    check_evidence as _check_evidence, check_status as _check_status, check_text_figures, check_header,
+    check_refused_and_questions, check_outcome_precedence, check_outcome_reason, check_review, complete_states,
+    normative_hypothesis,
+)
+
 ASSUMPTION_STATUSES = ["IPOTESI", "DICHIARATO", "DA_CONFERMARE", "VERIFICATO", "NON_VERIFICABILE"]
-VALUE_STATUSES = {"VERIFICATO", "DICHIARATO", "DA_CONFERMARE"}
-PERIODLESS_STATUSES = {"DICHIARATO", "DA_CONFERMARE"}
-NO_RESOLUTION = {"VERIFICATO", "NON_APPLICABILE", "DECISIONE_APPROVATA"}
-INCOMPLETE = {"MANCANTE", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI"}
 KPI_CATEGORIES = ["tempo_ciclo", "volume", "errori", "costo", "qualita", "altro"]
 CONSTRAINT_CATEGORIES = ["normativo", "tempi", "budget", "organizzativo", "tecnico", "altro"]
 OPTION_TYPES = ["semplificazione", "automazione", "semplificazione_e_automazione", "non_intervenire", "altro"]
 REQ_STATUSES = ["PROPOSTA", "DICHIARATO", "DA_CONFERMARE", "DECISIONE_APPROVATA"]
-EVIDENCE_TYPES = ["documento", "export_sistema", "report", "dichiarazione", "altro"]
-DOCUMENTARY = {"documento", "export_sistema", "report"}
-PERCENT_UNITS = {"%", "percentuale", "percento"}
-DATE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$")
-PLACEHOLDERS = {"", "tbd", "tba", "n/d", "nd", "n.d.", "na", "n/a", "?", "??", "-", "--", "xxx",
-                "non indicato", "non specificato", "da definire", "da decidere", "non definito", "non noto",
-                "ignoto", "unknown", "todo", "null", "none"}
 FORBIDDEN_KEYS = {"garanzia_esito", "garanzia_risultato", "guaranteed_outcome", "success_guarantee",
                   "roi_garantito", "guaranteed_roi", "risultato_garantito", "conformita_attestata", "conformita",
                   "compliance_attested", "attested_compliance", "certificazione", "certificato", "certified",
@@ -48,117 +42,12 @@ MERIT = re.compile(r"\b(raccomand\w*|consigli\w*|consiglia\w*|preferibil\w*|conv
                    r"vincent\w*|da adottare|da scegliere|piu adatt\w+|più adatt\w+)\b", re.IGNORECASE)
 
 
-def _fmt(values):
-    return ", ".join(values)
-
-
-def _is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-
-
-def _is_placeholder(v):
-    return isinstance(v, str) and v.strip().lower() in PLACEHOLDERS
-
-
-def _real_text(v):
-    return isinstance(v, str) and not _is_placeholder(v)
-
-
-def _text_or_null(errs, tag, name, v):
-    if v is None:
-        return
-    if not _real_text(v):
-        errs.append(f"{tag}: {name} deve essere un testo reale oppure null (mai placeholder come 'TBD', 'n.d.' o 'non indicato')")
-
-
 def _merit(errs, tag, name, v):
     if isinstance(v, str):
         m = MERIT.search(v)
         if m:
             errs.append(f"{tag}: {name} contiene una conclusione di merito ('{m.group(0)}'): la scheda descrive opzioni, "
                         "vincoli e ipotesi, non raccomanda né classifica; la scelta spetta al committente")
-
-
-def _forbidden(node, path=""):
-    out = []
-    if isinstance(node, dict):
-        for k, v in node.items():
-            if str(k).strip().lower() in FORBIDDEN_KEYS:
-                out.append(f"{path}{k}")
-            out += _forbidden(v, f"{path}{k}.")
-    elif isinstance(node, list):
-        for i, v in enumerate(node):
-            out += _forbidden(v, f"{path}{i}.")
-    return out
-
-
-def _ref_ok(ref):
-    return (isinstance(ref, dict) and _real_text(ref.get("reference"))
-            and DATE.match(str(ref.get("date", ""))) is not None)
-
-
-def _bounds(d, end):
-    parts = d.split("-")
-    if len(parts) == 1:
-        return d + ("-12-31" if end else "-01-01")
-    if len(parts) == 2:
-        return d + ("-31" if end else "-01")
-    return d
-
-
-def _check_evidence(errs, tag, ev):
-    good = []
-    if ev is None:
-        return good
-    if not isinstance(ev, list):
-        errs.append(f"{tag}: evidence deve essere un elenco")
-        return good
-    for e in ev:
-        if (not isinstance(e, dict) or not _real_text(e.get("source"))
-                or not DATE.match(str(e.get("date", "")))):
-            errs.append(f"{tag}: ogni evidenza richiede source e date (AAAA, AAAA-MM o AAAA-MM-GG)")
-            continue
-        if e.get("type") not in EVIDENCE_TYPES:
-            errs.append(f"{tag}: evidenza '{e.get('source')}' type non valido {e.get('type')!r}: ammessi {_fmt(EVIDENCE_TYPES)}")
-            continue
-        if not isinstance(e.get("examined"), bool):
-            errs.append(f"{tag}: evidenza '{e.get('source')}' richiede examined true/false (documento effettivamente esaminato)")
-            continue
-        good.append(e)
-    return good
-
-
-def _check_status(errs, tag, it, good_ev, allowed):
-    """Regole comuni di stato per processi, passi, colli di bottiglia, KPI, vincoli, rischi, ipotesi e requisiti."""
-    st = it.get("status")
-    if st not in STATUSES:
-        errs.append(f"{tag}: status non valido {st!r}: ammessi {_fmt(STATUSES)}")
-        return None
-    if st not in allowed:
-        errs.append(f"{tag}: status {st} non ammesso qui: ammessi {_fmt(allowed)}")
-        return None
-    examined = [e for e in good_ev if e["examined"] and e["type"] != "dichiarazione"]
-    if st == "VERIFICATO" and not examined:
-        errs.append(f"{tag}: VERIFICATO richiede almeno una evidenza datata con examined true e tipo non 'dichiarazione' "
-                    "(una dichiarazione in chat o un documento non esaminato non sono VERIFICATO: usare DICHIARATO)")
-    if st == "DICHIARATO" and not _ref_ok(it.get("declared_ref")):
-        errs.append(f"{tag}: DICHIARATO richiede declared_ref con reference (messaggio o documento citato) e date")
-    if st == "DA_CONFERMARE" and not (_ref_ok(it.get("declared_ref")) or good_ev):
-        errs.append(f"{tag}: DA_CONFERMARE richiede declared_ref oppure una evidenza datata")
-    if st == "CONFLITTO_FONTI":
-        docs = {e["source"].strip().lower() for e in good_ev if e["type"] in DOCUMENTARY}
-        if len(docs) < 2:
-            errs.append(f"{tag}: CONFLITTO_FONTI richiede almeno due evidenze documentali distinte (type documento, export_sistema o report, source diverse); "
-                        "una sola fonte o una dichiarazione non sono un conflitto")
-        if it.get("value") is not None:
-            errs.append(f"{tag}: CONFLITTO_FONTI richiede value null (non si sceglie una delle due fonti)")
-    if st == "NON_APPLICABILE" and not _real_text(it.get("reason")):
-        errs.append(f"{tag}: NON_APPLICABILE richiede reason (motivazione)")
-    if st == "DECISIONE_APPROVATA" and not _ref_ok(it.get("decision_ref")):
-        errs.append(f"{tag}: DECISIONE_APPROVATA richiede decision_ref con reference e date; senza decisione approvata dall'utente lo stato è PROPOSTA")
-    if st not in NO_RESOLUTION and not _real_text(it.get("resolution")):
-        errs.append(f"{tag}: status {st} richiede resolution (il dato o la fonte che lo risolverebbe)")
-    return st
 
 
 def _check_value(errs, tag, it, st, need_period, verified_needs_value):
@@ -217,34 +106,22 @@ def _text_list_or_null(errs, tag, name, v):
 
 def validate(doc):
     errs = []
-    for k in _forbidden(doc):
+    for k in forbidden(doc, FORBIDDEN_KEYS):
         errs.append(f"chiave vietata '{k}': nessuna garanzia, conformità attestata, attivazione automatica, beneficio non misurato "
                     "né conclusione di merito (scelta, raccomandazione, punteggio, classifica): la scelta spetta al committente")
-    for name in ("committente", "perimetro"):
-        _text_or_null(errs, name, name, doc.get(name))
+    check_header(errs, doc)
     perimeter_unknown = doc.get("perimetro") is None
-    ref_date = doc.get("data_riferimento")
-    if ref_date is not None and not DATE.match(str(ref_date)):
-        errs.append("data_riferimento deve essere null o AAAA, AAAA-MM, AAAA-MM-GG")
-
-    rstatus = doc.get("review_status")
-    if rstatus not in REVIEW_STATUSES:
-        errs.append(f"review_status non valido {rstatus!r}: ammessi {_fmt(REVIEW_STATUSES)} "
-                    "(la scheda è PROPOSTA finché non c'è una decisione approvata)")
-    if rstatus == "DECISIONE_APPROVATA" and not _ref_ok(doc.get("decision_ref")):
-        errs.append("review_status DECISIONE_APPROVATA richiede decision_ref con reference e date (AAAA, AAAA-MM o AAAA-MM-GG)")
-    if rstatus == "PROPOSTA" and not doc.get("pending_decisions"):
-        errs.append("scheda PROPOSTA: pending_decisions deve elencare almeno la decisione di approvazione")
-
+    refused = check_refused_and_questions(errs, doc)
+    check_review(errs, doc)
     outcome = doc.get("outcome")
-    if outcome not in OUTCOMES:
-        errs.append(f"outcome non valido {outcome!r}: ammessi {_fmt(OUTCOMES)}")
-    elif outcome != "COMPLETO" and not _real_text(doc.get("outcome_reason")):
-        errs.append(f"outcome {outcome}: outcome_reason richiesto (motivo dell'esito non COMPLETO)")
+    check_outcome_reason(errs, doc, outcome)
 
     processes = doc.get("processes")
-    if not isinstance(processes, list) or not processes:
-        return errs + ["processes: elenco non vuoto richiesto (se non ci sono dati, un processo MANCANTE con steps vuoto)"]
+    if not isinstance(processes, list):
+        return errs + ["processes: elenco richiesto (se non ci sono dati, un processo MANCANTE con steps vuoto)"]
+    if not processes and not (refused and outcome == "BLOCCATO_DA_DATI"):
+        return errs + ["processes: elenco non vuoto richiesto (se non ci sono dati, un processo MANCANTE con steps vuoto; "
+                       "vuoto solo nella scheda minima di una richiesta rifiutata, con esito BLOCCATO_DA_DATI)"]
     sections = {}
     for name in ("bottlenecks", "kpis", "targets", "requirements", "constraints", "options"):
         v = doc.get(name) if doc.get(name) is not None else []
@@ -257,6 +134,9 @@ def validate(doc):
 
     all_ids = set()
     all_statuses, essential, any_unexamined = [], [], False
+    # per COMPLETO: processi, passi e KPI sono fatti (VERIFICATO); vincoli e requisiti possono essere
+    # dichiarazioni o scelte dell'organizzazione (anche DICHIARATO)
+    facts, has_result, any_third = [], False, False
 
     def new_id(tag, i):
         if not i or i in all_ids:
@@ -289,9 +169,11 @@ def validate(doc):
         new_id(ptag, p.get("id"))
         if not _real_text(p.get("title")):
             errs.append(f"{ptag}: title mancante")
+        check_text_figures(errs, ptag, "title", p.get("title"))
         good = collect_ev(ptag, p)
         st = _check_status(errs, ptag, p, good, OBSERVATION_STATUSES)
         all_statuses.append(st); essential.append(st)
+        facts.append((ptag, st, p)); any_third = any_third or third_party(p)
         steps = p.get("steps")
         if not isinstance(steps, list):
             errs.append(f"{ptag}: steps deve essere un elenco (anche vuoto)")
@@ -306,6 +188,7 @@ def validate(doc):
             new_id(stag, s.get("id"))
             if not _real_text(s.get("description")):
                 errs.append(f"{stag}: description mancante")
+            check_text_figures(errs, stag, "description", s.get("description"))
             for name in ("actors", "inputs", "outputs", "controls", "exceptions"):
                 _text_list_or_null(errs, stag, name, s.get(name))
             if any(s.get(n) is None for n in ("actors", "inputs", "outputs")):
@@ -313,6 +196,8 @@ def validate(doc):
             good = collect_ev(stag, s)
             ss = _check_status(errs, stag, s, good, OBSERVATION_STATUSES)
             all_statuses.append(ss); essential.append(ss)
+            facts.append((stag, ss, s)); any_third = any_third or third_party(s)
+            has_result = has_result or ss in RESULT_STATUSES
 
     for b in bottlenecks:
         if not isinstance(b, dict):
@@ -322,9 +207,12 @@ def validate(doc):
         new_id(tag, b.get("id"))
         if not _real_text(b.get("description")):
             errs.append(f"{tag}: description mancante")
+        check_text_figures(errs, tag, "description", b.get("description"))
         _id_list(errs, tag, "step_refs", b.get("step_refs"), step_ids, 1)
         good = collect_ev(tag, b)
-        all_statuses.append(_check_status(errs, tag, b, good, OBSERVATION_STATUSES))
+        bs = _check_status(errs, tag, b, good, OBSERVATION_STATUSES)
+        all_statuses.append(bs)
+        has_result = has_result or bs in RESULT_STATUSES
     kpi_ids = {k.get("id") for k in kpis if isinstance(k, dict) and k.get("id")}
     for b in bottlenecks:
         if isinstance(b, dict):
@@ -340,6 +228,8 @@ def validate(doc):
         kpi_by_id[k.get("id")] = k
         if not _real_text(k.get("title")):
             errs.append(f"{tag}: title mancante")
+        check_text_figures(errs, tag, "title", k.get("title"))
+        check_text_figures(errs, tag, "definition", k.get("definition"))
         if k.get("category") not in KPI_CATEGORIES:
             errs.append(f"{tag}: category non valida {k.get('category')!r}: ammesse {_fmt(KPI_CATEGORIES)}")
         for name in ("definition", "numerator", "denominator"):
@@ -354,6 +244,8 @@ def validate(doc):
         if _check_value(errs, tag, k, st, True, True):
             any_value = True
         all_statuses.append(st); essential.append(st)
+        facts.append((tag, st, k)); any_third = any_third or third_party(k)
+        has_result = has_result or st in RESULT_STATUSES
 
     for t in targets:
         if not isinstance(t, dict):
@@ -420,12 +312,14 @@ def validate(doc):
         new_id(tag, c.get("id"))
         if not _real_text(c.get("description")):
             errs.append(f"{tag}: description mancante")
+        check_text_figures(errs, tag, "description", c.get("description"))
         if c.get("category") not in CONSTRAINT_CATEGORIES:
             errs.append(f"{tag}: category non valida {c.get('category')!r}: ammesse {_fmt(CONSTRAINT_CATEGORIES)}")
         good = collect_ev(tag, c)
         st = _check_status(errs, tag, c, good, OBSERVATION_STATUSES)
         _check_value(errs, tag, c, st, False, False)
         all_statuses.append(st); essential.append(st)
+        any_third = any_third or third_party(c)
 
     for o in options:
         if not isinstance(o, dict):
@@ -490,7 +384,11 @@ def validate(doc):
             good = collect_ev(rtag, r)
             all_statuses.append(_check_status(errs, rtag, r, good, OBSERVATION_STATUSES))
 
-    # coerenza dell'esito con il contenuto
+    # coerenza dell'esito con il contenuto (precedenza comune, contratto comune «Esiti»):
+    # un risultato è un passo, un KPI o un collo di bottiglia VERIFICATO, DICHIARATO o DA_CONFERMARE
+    obstacle = any(s in SOURCE_OBSTACLES for s in all_statuses) or any_unexamined
+    check_outcome_precedence(errs, outcome, has_result, obstacle, perimeter_unknown,
+                             "passi, KPI o colli di bottiglia VERIFICATO, DICHIARATO o DA_CONFERMARE")
     if outcome == "COMPLETO":
         if perimeter_unknown:
             errs.append("outcome COMPLETO incompatibile con perimetro ignoto (perimetro null): usare PARZIALE o BLOCCATO_DA_DATI")
@@ -511,13 +409,9 @@ def validate(doc):
             errs.append("outcome COMPLETO richiede almeno un requisito TO-BE verificabile")
         if len([o for o in options if isinstance(o, dict)]) < 2:
             errs.append("outcome COMPLETO richiede almeno due opzioni a confronto (ad esempio semplificazione, automazione, non intervenire)")
-    if outcome == "BLOCCATO_DA_FONTI" and not any(s in ("NON_VERIFICABILE", "CONFLITTO_FONTI") for s in all_statuses):
-        errs.append("outcome BLOCCATO_DA_FONTI richiede almeno un elemento NON_VERIFICABILE o CONFLITTO_FONTI")
-    if outcome == "BLOCCATO_DA_DATI":
-        usable = any(s in ("VERIFICATO", "DICHIARATO", "DA_CONFERMARE")
-                     for s in (p.get("status") for p in processes if isinstance(p, dict)))
-        if not (perimeter_unknown or "MANCANTE" in all_statuses or not usable):
-            errs.append("outcome BLOCCATO_DA_DATI richiede perimetro null, un elemento MANCANTE o nessun processo VERIFICATO, DICHIARATO o DA_CONFERMARE")
+        complete_states(errs, "processi, passi e KPI (fatti)", facts, {"VERIFICATO", "NON_APPLICABILE"})
+        if any_third:
+            errs.append("outcome COMPLETO incompatibile con dichiarazioni di terzi (declared_ref.third_party true): serve il documento")
     return errs
 
 

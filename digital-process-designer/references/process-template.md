@@ -10,8 +10,8 @@
 | Attori, input, output | Elenchi di testi reali, oppure `null` se non noti (mai segnaposto né elenco vuoto) |
 | Controlli ed eccezioni | Elenchi di testi reali, oppure `null` |
 | Stato | VERIFICATO, DICHIARATO, DA_CONFERMARE, NON_VERIFICABILE, CONFLITTO_FONTI, IPOTESI, MANCANTE, NON_APPLICABILE |
-| Evidenze | Fonte, data (`AAAA`, `AAAA-MM`, `AAAA-MM-GG`), tipo, `examined` true/false |
-| Riferimento dichiarazione | `declared_ref` (messaggio o documento citato, data), per DICHIARATO |
+| Evidenze | Fonte, data del documento (`AAAA`, `AAAA-MM`, `AAAA-MM-GG`; `null` solo per un documento citato e non esaminato), tipo, `examined` true/false (testo incollato o allegato, esaminato e datato: true), `reported_value` e `reported_unit` per la cifra riportata da ciascuna fonte |
+| Riferimento dichiarazione | `declared_ref` (messaggio o documento citato, data del messaggio, `third_party` true per ciò che l'utente riferisce di altre persone), per DICHIARATO |
 | Risoluzione | Dato o fonte che risolverebbe lo stato (tutti gli stati tranne VERIFICATO e NON_APPLICABILE) |
 
 **Colli di bottiglia**: ID, descrizione, passi collegati, KPI collegati, stato con evidenza o riferimento. Cause solo come `IPOTESI`.
@@ -36,4 +36,8 @@
 
 **Decisioni pendenti**: approvazione della scheda, dei requisiti e dei target, fonti primarie, verifiche specialistiche, scelta dell'opzione (spetta al committente).
 
-**Esito**: COMPLETO, PARZIALE, BLOCCATO_DA_DATI, BLOCCATO_DA_FONTI, con `outcome_reason` se non COMPLETO. Seguire con l'esito del validatore (`digital-process-designer/scripts/validate_process.py`, dalla radice del repo).
+**Richieste rifiutate** (`refused_requests`, anche vuoto): richiesta come posta dall'utente, categoria, motivo, cosa la skill offre al suo posto.
+
+**Domande all'utente** (`questions`): al massimo 3, in ordine di importanza.
+
+**Esito**: COMPLETO, PARZIALE, BLOCCATO_DA_DATI, BLOCCATO_DA_FONTI, con la precedenza del contratto comune e `outcome_reason` se non COMPLETO. Seguire con l'esito del validatore (`digital-process-designer/scripts/validate_process.py`, dalla radice del repo).

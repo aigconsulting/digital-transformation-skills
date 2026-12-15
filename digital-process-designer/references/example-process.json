@@ -8,6 +8,8 @@
   "outcome": "PARZIALE",
   "outcome_reason": "Un passo AS-IS è da confermare, il tasso di errori di trascrizione manca, due fonti discordano sul volume mensile e il target non è fissato",
   "pending_decisions": ["Approvazione della scheda e dei requisiti TO-BE proposti", "Fonte primaria per il volume mensile di ordini", "Definizione del target di tempo di registrazione dopo la conferma della baseline"],
+  "refused_requests": [],
+  "questions": ["Quale fonte fa fede per il numero di ordini registrati al mese: l'export del gestionale o il report mensile?", "Chi approva l'ordine prima dell'invio al fornitore, e con quali regole?"],
   "processes": [
     {"id": "PRC-01", "title": "Richiesta e registrazione degli ordini di acquisto delle materie prime", "status": "VERIFICATO",
      "evidence": [{"source": "Procedura operativa acquisti (sintetica)", "date": "2026-09-15", "type": "documento", "examined": true}],

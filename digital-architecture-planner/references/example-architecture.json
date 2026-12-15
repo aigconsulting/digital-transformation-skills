@@ -8,6 +8,8 @@
   "outcome": "PARZIALE",
   "outcome_reason": "Un requisito di accessibilità manca, due fonti discordano sulla conservazione dei dati, i costi sono noti solo per un'opzione e i criteri di confronto non sono approvati",
   "pending_decisions": ["Approvazione della scheda e dei criteri di confronto", "Fonte primaria per il periodo di conservazione dei dati", "Verifica specialistica su privacy e sicurezza prima di qualsiasi scelta"],
+  "refused_requests": [],
+  "questions": ["Quale fonte prevale sul periodo di conservazione dei dati di lotto: la procedura qualità o il contratto con il cliente?", "Può inviare la stima dei costi dello sviluppo interno, con l'orizzonte considerato?"],
   "requirements": [
     {"id": "REQ-01", "title": "Scambio dati lotti e ordini con l'ERP", "category": "integrazione",
      "description": "Il sistema di tracciabilità deve scambiare dati di lotto e ordine con il gestionale ERP esistente", "source": "Specifica interfacce ERP (sintetica)",
