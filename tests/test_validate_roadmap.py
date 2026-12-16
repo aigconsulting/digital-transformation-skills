@@ -240,6 +240,24 @@ class Validator(unittest.TestCase):
         ini(self.d, "INI-06")["evidence"][1]["type"] = "dichiarazione"
         self.has("CONFLITTO_FONTI richiede almeno due evidenze documentali")
 
+    # CONFLITTO_FONTI solo con almeno un testo esaminato (decisione del 2026-12-16)
+    def test_conflict_examined_plus_cited_ok(self):
+        ev = ini(self.d, "INI-06")["evidence"]
+        ev[1]["examined"] = False; ev[1]["date"] = None   # secondo documento solo citato
+        self.assertEqual(errs_of(self.d), [])
+
+    def test_conflict_two_cited_rejected(self):
+        for e in ini(self.d, "INI-06")["evidence"]:
+            e["examined"] = False; e["date"] = None
+        self.has("almeno una delle evidenze documentali in contrasto sia un testo esaminato")
+
+    def test_two_cited_as_da_confermare_ok(self):
+        it = ini(self.d, "INI-06"); it["status"] = "DA_CONFERMARE"
+        for e in it["evidence"]:
+            e["examined"] = False; e["date"] = None
+        it["resolution"] = "Copie dei due documenti, con data, per confrontare gli anni riportati"
+        self.assertEqual(errs_of(self.d), [])
+
     def test_conflict_reported_date_accepted(self):
         self.assertEqual(ini(self.d, "INI-06")["evidence"][0]["reported_date"], "2024")
         ini(self.d, "INI-06")["evidence"][0]["reported_date"] = "settembre 2027"

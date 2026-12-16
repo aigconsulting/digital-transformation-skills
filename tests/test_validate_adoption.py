@@ -212,6 +212,26 @@ class Validator(unittest.TestCase):
         i["period"] = {"from": "2026", "to": "2026"}; i["source"] = "x"
         self.has("non ammesso con status CONFLITTO_FONTI")
 
+    # CONFLITTO_FONTI solo con almeno un testo esaminato (decisione del 2026-12-16)
+    def test_conflict_examined_plus_cited_ok(self):
+        ev = self.ind("IND-04")["evidence"]
+        ev[1]["examined"] = False; ev[1]["date"] = None   # secondo documento solo citato
+        self.ok()
+
+    def test_conflict_two_cited_rejected(self):
+        for e in self.ind("IND-04")["evidence"]:
+            e["examined"] = False; e["date"] = None
+        self.has("almeno una delle evidenze documentali in contrasto sia un testo esaminato")
+
+    def test_two_cited_as_da_confermare_ok(self):
+        it = self.ind("IND-04"); it["status"] = "DA_CONFERMARE"
+        for n, e in enumerate(it["evidence"]):
+            e["examined"] = False; e["date"] = None
+            e["reported_value"] = 10 + n; e["reported_unit"] = "persone"
+        it["resolution"] = "Copie dei due documenti, con data, per confrontare le cifre"
+        self.assertIsNone(it["value"])
+        self.ok()
+
     # resolution / reason
     def test_resolution_required(self):
         self.ind("IND-05")["resolution"] = ""
@@ -525,14 +545,28 @@ class Validator(unittest.TestCase):
         self.ok()
 
     def test_conflict_with_unexamined_reports_and_null_perimeter_is_bloccato_da_dati(self):
-        # perimetro ignoto e nessun risultato: prima va chiarito il perimetro (precedenza ai dati)
+        # perimetro ignoto e nessun risultato: prima va chiarito il perimetro (precedenza ai dati);
+        # il conflitto resta registrabile perché uno dei due report è un testo esaminato
         self._only("IND-04")
-        for e in self.ind("IND-04")["evidence"]:
-            e["examined"] = False; e["date"] = None   # report solo citati, data non detta
+        ev = self.ind("IND-04")["evidence"]
+        ev[1]["examined"] = False; ev[1]["date"] = None   # secondo report solo citato, data non detta
         self.d["perimetro"] = None; self.d["outcome"] = "BLOCCATO_DA_DATI"
         self.ok()
         self.d["outcome"] = "BLOCCATO_DA_FONTI"
         self.has("BLOCCATO_DA_FONTI con perimetro null")
+
+    def test_two_cited_reports_are_da_confermare_and_not_complete(self):
+        # scenario 4: due report solo citati, cifre discordi: DA_CONFERMARE con value null, mai CONFLITTO_FONTI
+        self._only("IND-04")
+        i = self.ind("IND-04")
+        for e in i["evidence"]:
+            e["examined"] = False; e["date"] = None
+        self.has("almeno una delle evidenze documentali in contrasto sia un testo esaminato")
+        i["status"] = "DA_CONFERMARE"; i["resolution"] = "Copie del registro corsi e del report HR, con data"
+        self.d["outcome"] = "PARZIALE"
+        self.ok()
+        self.d["outcome"] = "COMPLETO"
+        self.assertTrue(self.errs())
 
 
     # contratto comune (prima prova cieca, 2026-12-15)
