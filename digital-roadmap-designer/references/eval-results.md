@@ -44,3 +44,26 @@ Nessun FAIL. Le correzioni della prima prova hanno retto (criteri non inventati,
 2. `SKILL.md` chiarito: criterio «deciso da noi» = `DICHIARATO` con riferimento (approvato solo con «approvato/deliberato» esplicito); priorità dell'utente che violano le dipendenze non copiate e segnalate come decisione pendente; data e verbale citati ma non ricevuti = `DICHIARATO` senza `decision_ref`; `BLOCCATO_DA_DATI` anche con perimetro noto se non c'è alcuna iniziativa; richiesta di garanzia: rifiuto, scheda opzionale; conflitto con documento inaccessibile: due elementi; committente ignoto = `null`.
 
 **Limiti.** Una sola esecuzione, un solo modello: prova indicativa. Le regole nuove di questa seconda prova non sono state riprovate con un agente. Non corretto: la qualità del testo di `acceptance_criteria`/`verification` quando non `null` (un testo generico ma non segnaposto non è rilevabile dal validatore) e la registrazione dell'approvazione solo dichiarata (scenario 4) restano affidate a `SKILL.md` e alla revisione umana. La scelta di ammettere `null` solo per `MANCANTE` e `DICHIARATO` è prudenziale.
+
+## Prima prova cieca sui casi della tabella (2026-12-15)
+
+**Metodo.** Prova cieca su una copia del repo senza `tests/`, `test-cases.md` ed `eval-results.md`: un agente isolato ha ricevuto messaggi utente scritti da un altro agente a partire dalla colonna «Scenario» e ha prodotto scheda JSON e risposta; un giudice le ha confrontate con la colonna «Atteso», con SKILL.md e con il validatore. Una sola esecuzione, un solo modello: prova indicativa. Legenda dei difetti: [S] skill, template o validatore; [A] agente; [M] messaggio; [E] colonna Atteso in contrasto con SKILL.md o con il validatore.
+
+| # | Validatore 1° | Come atteso | Difetti segnalati | Temi | Commit |
+|---|---|---|---|---|---|
+| 1 | PASS | SÌ | [A] alternative senza «non intervenire»; [S] il validatore non lo controllava | T7, E | 741bc1a, 7cfb89f |
+| 2 | PASS | SÌ | [A] manca «non intervenire» in INI-01 | T7, E | 741bc1a, 7cfb89f |
+| 3 | PASS | SÌ | nessuno | - | - |
+| 4 | PASS | SÌ | [A] alternative vuote | T7, E | 741bc1a, 7cfb89f |
+| 5 | PASS | SÌ | nessuno | - | - |
+| 6 | PASS | SÌ | [A] perimetro null con «impresa conserviera»; [S] perimetro registrato come iniziativa MANCANTE | T10, E | 741bc1a, 7cfb89f, e1eb93c |
+| 7 | PASS | SÌ | nessuno | - | - |
+| 8 | PASS | SÌ | nessuno | - | - |
+| 9 | PASS | SÌ | [S]/[A] CONFLITTO_FONTI con una `dichiarazione`; [S] date in conflitto nel titolo e nelle fonti; [A] perimetro null con «nuovo gestionale» | T4, T7, T10, E | 4d115c3, 741bc1a, 7cfb89f, e1eb93c |
+Totale: validatore 9/9 al primo passaggio; come atteso 9/9.
+
+**Temi applicati.** T7: validatore sul modulo comune (evidenze con `type` ed `examined`, VERIFICATO solo con documento esaminato, DICHIARATO con `declared_ref`, CONFLITTO_FONTI solo con due evidenze documentali, precedenza degli esiti con `BLOCCATO_DA_FONTI` legato a un ostacolo di fonte); alternativa «non intervenire» obbligatoria (errore) per le iniziative `PROPOSTA` e `DICHIARATO` descritte; passo 2: niente CONFLITTO_FONTI se una fonte è solo riferita. T4: `evidence.reported_date` per le date riportate dalle fonti; date e cifre vietate nel titolo. T10: regola del perimetro parziale nel passo 1 con esempio di confine; il perimetro mancante va in `pending_decisions`, non come iniziativa `MANCANTE` accanto ad altre. Comuni: `refused_requests`, `questions` (max 3), scheda minima, intestazione senza segnaposto; `COMPLETO` con criteri approvati e priorità assegnate (date e budget null non lo impediscono). Atteso corretti per 01, 02, 04, 06, 09 (commit 741bc1a).
+
+**Ri-validazione delle schede della prova** con i validatori corretti (schede non modificate): 1/9 PASS; 01, 03, 04 e 05 falliscono solo per `examined` mancante; 02, 06 e 08 per l'alternativa «non intervenire» (06 anche per il perimetro come iniziativa); 09 per il conflitto con una dichiarazione, la data nel titolo e l'esito, che con le regole nuove è `PARZIALE`. Dettaglio in `REVALIDATION-digital-transformation-skills.md` nella cartella della prova.
+
+**Limiti.** Le regole nuove non sono state riprovate con un agente. Il flag `declared_ref.third_party`, le date relative non convertite e il perimetro parziale restano regole di SKILL.md che il validatore vede solo se la scheda le registra.

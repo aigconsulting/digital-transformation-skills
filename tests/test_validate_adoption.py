@@ -399,7 +399,7 @@ class Validator(unittest.TestCase):
     def _complete_doc(self):
         d = copy.deepcopy(EXAMPLE)
         d["outcome"] = "COMPLETO"; d["outcome_reason"] = None
-        d["indicators"] = [i for i in d["indicators"] if i["id"] in ("IND-01", "IND-02", "IND-03")]
+        d["indicators"] = [i for i in d["indicators"] if i["id"] in ("IND-01", "IND-02")]
         d["barriers"] = [b for b in d["barriers"] if b["id"] == "BAR-01"]
         d["barriers"][0]["related_indicators"] = ["IND-01"]
         return d
@@ -408,8 +408,19 @@ class Validator(unittest.TestCase):
         self.assertEqual(va.validate(self._complete_doc()), [])
 
     def test_complete_with_da_confermare_rejected(self):
-        d = self._complete_doc(); find(d, "indicators", "IND-03")["status"] = "DA_CONFERMARE"
+        d = self._complete_doc(); find(d, "indicators", "IND-02")["status"] = "DA_CONFERMARE"
+        find(d, "indicators", "IND-02")["resolution"] = "Conferma"
         self.assertTrue(any("DA_CONFERMARE" in e for e in va.validate(d)))
+
+    def test_complete_with_declared_indicator_rejected(self):
+        # gli indicatori sono fatti: per COMPLETO servono VERIFICATO (testo esaminato e datato)
+        d = self._complete_doc(); d["indicators"].append(copy.deepcopy(find(EXAMPLE, "indicators", "IND-03")))
+        self.assertTrue(any("gli indicatori (fatti)" in e and "IND-03" in e for e in va.validate(d)))
+
+    def test_complete_with_declared_barrier_ok(self):
+        d = self._complete_doc()
+        self.assertEqual(d["barriers"][0]["status"], "DICHIARATO")
+        self.assertEqual(va.validate(d), [])
 
     def test_complete_remains_proposta(self):
         d = self._complete_doc()
@@ -432,17 +443,35 @@ class Validator(unittest.TestCase):
         self.ind("IND-04")["status"] = "MANCANTE"; self.ind("IND-04")["evidence"] = []
         self.has("BLOCCATO_DA_FONTI richiede")
 
+    def _only(self, *ids):
+        self.d["indicators"] = [i for i in self.d["indicators"] if i["id"] in ids]
+        self.d["barriers"] = []; self.d["actions"] = []
+
     def test_bloccato_da_fonti_ok_with_conflict(self):
-        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self._only("IND-04", "IND-05"); self.d["outcome"] = "BLOCCATO_DA_FONTI"
         self.ok()
 
+    def test_bloccato_with_results_rejected(self):
+        # precedenza: con almeno un risultato e lacune l'esito è PARZIALE
+        for oc in ("BLOCCATO_DA_FONTI", "BLOCCATO_DA_DATI"):
+            self.d["outcome"] = oc
+            self.has("incompatibile con risultati registrati")
+
+    def test_partial_without_results_rejected(self):
+        self._only("IND-05")
+        self.has("richiede almeno un risultato")
+
+    def test_bloccato_da_fonti_with_null_perimeter_rejected(self):
+        self._only("IND-04", "IND-05"); self.d["outcome"] = "BLOCCATO_DA_FONTI"; self.d["perimetro"] = None
+        self.has("BLOCCATO_DA_FONTI con perimetro null")
+
     def test_bloccato_da_dati_with_null_perimeter_ok(self):
-        self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
+        self._only("IND-05"); self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
         self.ok()
 
     def test_bloccato_da_dati_rejected_when_data_complete(self):
         d = self._complete_doc(); d["outcome"] = "BLOCCATO_DA_DATI"; d["outcome_reason"] = "motivo"
-        self.assertTrue(any("BLOCCATO_DA_DATI richiede" in e for e in va.validate(d)))
+        self.assertTrue(any("incompatibile con risultati registrati" in e for e in va.validate(d)))
 
     def test_no_data_scenario_single_missing_row(self):
         d = {"committente": None, "perimetro": None, "data_riferimento": None, "review_status": "PROPOSTA",
@@ -495,11 +524,133 @@ class Validator(unittest.TestCase):
         self.ind("IND-02")["value"] = 0
         self.ok()
 
-    def test_conflict_with_unexamined_reports_and_null_perimeter_ok(self):
+    def test_conflict_with_unexamined_reports_and_null_perimeter_is_bloccato_da_dati(self):
+        # perimetro ignoto e nessun risultato: prima va chiarito il perimetro (precedenza ai dati)
+        self._only("IND-04")
         for e in self.ind("IND-04")["evidence"]:
-            e["examined"] = False
-        self.d["perimetro"] = None; self.d["outcome"] = "BLOCCATO_DA_FONTI"
+            e["examined"] = False; e["date"] = None   # report solo citati, data non detta
+        self.d["perimetro"] = None; self.d["outcome"] = "BLOCCATO_DA_DATI"
         self.ok()
+        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self.has("BLOCCATO_DA_FONTI con perimetro null")
+
+
+    # contratto comune (prima prova cieca, 2026-12-15)
+    def test_pasted_dated_text_is_verificato(self):
+        # testo incollato, esaminato e datato: VERIFICATO per ciò che dice
+        i = self.ind("IND-03"); i["status"] = "VERIFICATO"; i["declared_ref"] = None; i["resolution"] = None
+        i["evidence"] = [{"source": "Verbale di cutover, testo incollato dall'utente (sintetico)", "date": "2026-10-02",
+                          "type": "documento", "examined": True}]
+        self.ok()
+
+    def test_examined_evidence_without_date_rejected(self):
+        self.ind("IND-01")["evidence"][0]["date"] = None
+        self.has("date null è ammessa solo per un documento citato")
+
+    def test_cited_document_without_date_ok_for_declared(self):
+        i = self.ind("IND-03")
+        i["evidence"] = [{"source": "Report di utilizzo citato dall'utente (sintetico)", "date": None,
+                          "type": "report", "examined": False}]
+        self.ok()
+
+    def test_declared_with_declaration_evidence_ok(self):
+        i = self.ind("IND-03"); i["declared_ref"] = None
+        i["evidence"] = [{"source": "Messaggio dell'utente (sintetico)", "date": "2026-11-28", "type": "dichiarazione", "examined": False}]
+        self.ok()
+
+    def test_figures_in_evidence_source_rejected(self):
+        self.ind("IND-04")["evidence"][0]["source"] = "Registro presenze: 20 persone formate"
+        self.has("contiene una cifra")
+
+    def test_figures_in_title_rejected(self):
+        self.ind("IND-01")["title"] = "Utenti attivi: 38 utenti"
+        self.has("contiene una cifra")
+
+    def test_reported_value_requires_unit(self):
+        self.ind("IND-04")["evidence"][0]["reported_unit"] = None
+        self.has("reported_value richiede reported_unit")
+
+    def test_third_party_declaration_value_rejected(self):
+        i = self.ind("IND-03"); i["declared_ref"]["third_party"] = True
+        self.has("dichiarazione di terzi")
+        i["value"] = None; i["unit"] = None; i["source"] = None; i["period"] = None; i["as_of"] = None
+        i["denominator_value"] = None
+        self.ok()
+
+    # campi per i dati dell'utente (tema 4): totale di riferimento e conteggio alla data
+    def test_denominator_value_ok(self):
+        i = self.ind("IND-01"); i["denominator_value"] = 40
+        self.ok()
+
+    def test_denominator_value_rules(self):
+        self.ind("IND-01")["denominator_value"] = 0
+        self.has("denominator_value deve essere un numero > 0")
+        self.setUp(); self.ind("IND-05")["denominator_value"] = 45
+        self.has("denominator_value ammesso solo con un value")
+
+    def test_verificato_with_as_of_from_examined_register_ok(self):
+        # «Registro presenze, chiuso il 2026-11-20: persone formate 45 su 45 previste» (testo incollato)
+        i = self.ind("IND-05")
+        i.update(category="formazione", value=45, unit="persone", denominator_value=45, period=None, as_of="2026-11-20",
+                 source="Registro presenze formazione (sintetico)", status="VERIFICATO", resolution=None,
+                 evidence=[{"source": "Registro presenze formazione, testo incollato (sintetico)", "date": "2026-11-20",
+                            "type": "documento", "examined": True}])
+        self.ok()
+        i["as_of"] = None
+        self.has("oppure as_of")
+
+    def test_as_of_shape_rejected(self):
+        self.ind("IND-03")["as_of"] = "20/11/2026"
+        self.has("as_of deve essere null")
+        self.setUp(); self.ind("IND-05")["as_of"] = "2026-11-20"
+        self.has("as_of ammesso solo con un value")
+
+    def test_as_of_value_excluded_from_baseline(self):
+        self.ind("IND-01")["baseline_ref"] = "IND-03"
+        self.has("esclusa da baseline")
+
+    def test_third_party_indicator_blocks_complete(self):
+        d = self._complete_doc(); i = copy.deepcopy(find(EXAMPLE, "indicators", "IND-03"))
+        i["declared_ref"]["third_party"] = True; i["value"] = i["unit"] = i["source"] = i["period"] = None
+        d["indicators"].append(i)
+        self.assertTrue(any("gli indicatori (fatti)" in e for e in va.validate(d)))
+
+    def test_word_quantity_not_converted(self):
+        i = self.ind("IND-03"); i["declared_ref"]["reference"] = "Messaggio: «abbiamo dimezzato i fogli di calcolo»"
+        self.has("quantità detta a parole")
+
+    def test_header_supposed_values_rejected(self):
+        for name, v in (("committente", "non indicato"), ("perimetro", "intera impresa (da confermare)"),
+                        ("revisore", "da designare a cura del committente")):
+            d = copy.deepcopy(EXAMPLE); d[name] = v
+            self.assertTrue(any(name in e and "testo reale" in e for e in va.validate(d)), name)
+
+    def test_questions_max_three(self):
+        self.d["questions"] = ["a?", "b?", "c?", "d?"]
+        self.has("al massimo 3 domande")
+        self.d["questions"] = ["Quale periodo?"] * 3
+        self.ok()
+
+    def test_refused_request_requires_category_and_redirect(self):
+        self.d["refused_requests"] = [{"request": "Garantisci il ROI", "category": "promessa", "reason": "x"}]
+        self.has("category non valida"); self.has("redirect richiesto")
+
+    def test_refused_request_excluded_from_forbidden_scan(self):
+        self.d["refused_requests"] = [{"request": "Certifica che siamo conformi", "category": "attestazione_conformita",
+                                       "reason": "Nessuna attestazione", "redirect": "Verifica specialistica",
+                                       "conforme": True}]
+        self.ok()
+
+    def test_minimal_sheet_for_refused_request(self):
+        d = {"committente": None, "perimetro": None, "data_riferimento": "2026-12-15", "review_status": "PROPOSTA",
+             "decision_ref": None, "outcome": "BLOCCATO_DA_DATI", "outcome_reason": "Richiesta rifiutata; nessun dato fornito",
+             "pending_decisions": ["Fornire perimetro e indicatori"],
+             "refused_requests": [{"request": "Certifica che l'adozione è riuscita", "category": "attestazione_conformita",
+                                   "reason": "La skill non certifica", "redirect": "Scheda con indicatori e fonti"}],
+             "questions": ["Quale soluzione e quali reparti?"], "indicators": [], "barriers": [], "actions": []}
+        self.assertEqual(va.validate(d), [])
+        d["refused_requests"] = []
+        self.assertTrue(any("elenco non vuoto" in e for e in va.validate(d)))
 
 
 if __name__ == "__main__":

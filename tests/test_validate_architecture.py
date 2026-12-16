@@ -135,7 +135,7 @@ class Validator(unittest.TestCase):
 
     def test_verificato_with_document_received_but_not_examined_rejected(self):
         self.req("REQ-01")["evidence"][0]["examined"] = False
-        self.has("non esaminato")
+        self.has("citato e non fornito non sono VERIFICATO")
 
     def test_evidence_requires_date_type_examined(self):
         self.req("REQ-01")["evidence"][0]["date"] = "01/12/2026"; self.has("source e date")
@@ -219,8 +219,32 @@ class Validator(unittest.TestCase):
     def test_gap_requires_existing_requirement(self):
         self.gap("GAP-01")["related_requirements"] = ["REQ-99"]
         self.has("inesistente")
-        self.setUp(); self.gap("GAP-01")["related_requirements"] = []
+        self.setUp(); g = self.gap("GAP-01"); g["related_requirements"] = []; g["status"] = "IPOTESI"
         self.has("related_requirements richiede")
+
+    def test_gap_on_current_state_without_requirement_ok(self):
+        # tema 9: «il gestionale attuale non ha interfacce verso l'ERP», nessun requisito ancora noto
+        g = self.gap("GAP-01"); g["related_requirements"] = []
+        g["resolution"] = "Requisito di integrazione da definire con il committente"
+        self.ok()
+        for o in self.d["options"]:
+            o["gaps_addressed"] = [x for x in o["gaps_addressed"] if x != "GAP-01"]
+        g["resolution"] = None
+        self.has("lacuna senza requisito collegato")
+
+    def test_gap_without_requirement_blocks_complete(self):
+        d = self._complete_doc()
+        d["gaps"] = [{"id": "GAP-09", "description": "Il gestionale attuale non espone interfacce verso l'ERP",
+                      "related_requirements": [], "status": "VERIFICATO",
+                      "evidence": [{"source": "Inventario IT, testo incollato (sintetico)", "date": "2026-10-15",
+                                    "type": "documento", "examined": True}],
+                      "declared_ref": None, "resolution": "Requisito di integrazione da definire"}]
+        self.assertTrue(any("lacune senza requisito collegato" in e for e in vz.validate(d)))
+
+    def test_satisfies_requirements_renamed(self):
+        # tema 8: «soddisfa» era un giudizio tecnico implicito; targets_requirements = requisiti che l'opzione intende coprire
+        o = self.opt("OPT-02"); o["satisfies_requirements"] = o.pop("targets_requirements")
+        self.has("satisfies_requirements non è più ammesso")
 
     def test_empty_optional_sections_ok(self):
         self.d["constraints"] = []; self.d["gaps"] = []
@@ -275,8 +299,8 @@ class Validator(unittest.TestCase):
         self.has("type non valido")
 
     def test_option_unknown_requirement_rejected(self):
-        self.opt("OPT-01")["satisfies_requirements"] = ["REQ-99"]
-        self.has("satisfies_requirements a id inesistente")
+        self.opt("OPT-01")["targets_requirements"] = ["REQ-99"]
+        self.has("targets_requirements a id inesistente")
 
     def test_option_unknown_constraint_and_gap_rejected(self):
         self.opt("OPT-01")["constraints_refs"] = ["CON-99"]; self.has("constraints_refs a id inesistente")
@@ -340,9 +364,29 @@ class Validator(unittest.TestCase):
         self.assertFalse(any("richiede period" in e for e in self.errs()))  # DICHIARATO: period null ammesso
 
     def test_tco_verificato_requires_period(self):
-        t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"; t["period"] = None
+        t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"; t["period"] = None; t["horizon"] = None
         t["evidence"] = [{"source": "Preventivo (sintetico)", "date": "2026-11-30", "type": "documento", "examined": True}]
         self.has("richiede period")
+
+    def test_tco_verificato_with_horizon_ok(self):
+        # «su tre anni» senza date: la durata va in horizon (tema 3)
+        t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"; t["period"] = None
+        t["horizon"] = {"value": 3, "unit": "anni"}
+        t["evidence"] = [{"source": "Preventivo, testo incollato (sintetico)", "date": "2026-11-12", "type": "documento", "examined": True}]
+        self.ok()
+
+    def test_horizon_shape_rejected(self):
+        for bad in ({"value": 0, "unit": "anni"}, {"value": 3, "unit": "trimestri"}, "tre anni", {"value": "3", "unit": "anni"}):
+            self.setUp(); self.opt("OPT-02")["tco"]["horizon"] = bad
+            self.has("horizon deve essere null")
+
+    def test_horizon_without_value_rejected(self):
+        t = self.opt("OPT-01")["tco"]; t["horizon"] = {"value": 3, "unit": "anni"}
+        self.has("horizon ammesso solo con un value")
+
+    def test_duration_in_text_rejected(self):
+        self.opt("OPT-02")["tco"]["source"] = "Preventivo su 3 anni"
+        self.has("contiene una cifra")
 
     def test_tco_verificato_with_examined_quote_ok(self):
         t = self.opt("OPT-02")["tco"]; t["status"] = "VERIFICATO"
@@ -454,7 +498,26 @@ class Validator(unittest.TestCase):
         o = find(d, "options", "OPT-02"); o["gaps_addressed"] = []; o["constraints_refs"] = ["CON-01"]
         d["constraints"] = [c for c in d["constraints"] if c["id"] == "CON-01"]
         d["criteria"] = [c for c in d["criteria"] if c["id"] == "CRI-01"]
+        # il TCO è un fatto: per COMPLETO serve il preventivo esaminato e datato (VERIFICATO)
+        t = find(d, "options", "OPT-02")["tco"]
+        t.update({"status": "VERIFICATO", "declared_ref": None, "resolution": None,
+                  "evidence": [{"source": "Preventivo, testo incollato dall'utente (sintetico)", "date": "2026-11-12",
+                                "type": "documento", "examined": True}]})
         return d
+
+    def test_complete_with_declared_tco_rejected(self):
+        d = self._complete_doc(); d["options"][0]["tco"] = copy.deepcopy(find(EXAMPLE, "options", "OPT-02")["tco"])
+        self.assertTrue(any("TCO e lacune sullo stato attuale (fatti)" in e for e in vz.validate(d)))
+
+    def test_complete_with_declared_requirement_ok(self):
+        d = self._complete_doc()
+        self.assertEqual(find(d, "requirements", "REQ-02")["status"], "DICHIARATO")
+        self.assertEqual(vz.validate(d), [])
+
+    def test_complete_with_third_party_requirement_rejected(self):
+        d = self._complete_doc(); r = find(d, "requirements", "REQ-02")
+        r["declared_ref"]["third_party"] = True; r["value"] = None; r["unit"] = None
+        self.assertTrue(any("dichiarazioni di terzi" in e for e in vz.validate(d)))
 
     def test_complete_accepted_when_all_conditions_met(self):
         self.assertEqual(vz.validate(self._complete_doc()), [])
@@ -468,10 +531,19 @@ class Validator(unittest.TestCase):
         d = self._complete_doc(); find(d, "requirements", "REQ-02")["status"] = "DA_CONFERMARE"
         self.assertTrue(any("DA_CONFERMARE" in e for e in vz.validate(d)))
 
-    def test_complete_with_only_ipotesi_constraint_rejected(self):
-        d = self._complete_doc(); d["constraints"] = [find(EXAMPLE, "constraints", "CON-02")]
+    def test_complete_with_normative_hypothesis_constraint_ok(self):
+        # tema 5: il vincolo normativo IPOTESI con rinvio allo specialista non impedisce COMPLETO
+        d = self._complete_doc(); d["constraints"] = [copy.deepcopy(find(EXAMPLE, "constraints", "CON-02"))]
         find(d, "options", "OPT-02")["constraints_refs"] = ["CON-02"]
-        self.assertTrue(any("soltanto IPOTESI" in e for e in vz.validate(d)))
+        self.assertEqual(vz.validate(d), [])
+
+    def test_complete_with_other_hypothesis_rejected(self):
+        d = self._complete_doc(); c = copy.deepcopy(find(EXAMPLE, "constraints", "CON-02")); c["category"] = "tecnico"
+        d["constraints"] = [c]; find(d, "options", "OPT-02")["constraints_refs"] = ["CON-02"]
+        self.assertTrue(any("requisiti e vincoli" in e and "CON-02" in e for e in vz.validate(d)))
+        d = self._complete_doc(); r = find(d, "requirements", "REQ-02")
+        r.update(status="IPOTESI", declared_ref=None, value=None, unit=None, source=None)
+        self.assertTrue(any("requisiti e vincoli" in e and "REQ-02" in e for e in vz.validate(d)))
 
     def test_complete_without_verification_rejected(self):
         d = self._complete_doc(); find(d, "requirements", "REQ-01")["verification"] = None
@@ -500,17 +572,34 @@ class Validator(unittest.TestCase):
         r = self.req("REQ-04"); r["status"] = "MANCANTE"; r["evidence"] = []
         self.has("BLOCCATO_DA_FONTI richiede")
 
+    def _only_conflict(self):
+        self.d["requirements"] = [r for r in self.d["requirements"] if r["id"] in ("REQ-03", "REQ-04")]
+        self.d["gaps"] = []; self.d["options"] = []
+
     def test_bloccato_da_fonti_ok_with_conflict(self):
-        self.d["outcome"] = "BLOCCATO_DA_FONTI"
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_FONTI"
         self.ok()
 
+    def test_bloccato_with_requirement_results_rejected(self):
+        for oc in ("BLOCCATO_DA_FONTI", "BLOCCATO_DA_DATI"):
+            self.d["outcome"] = oc
+            self.has("incompatibile con risultati registrati")
+
+    def test_bloccato_da_fonti_with_null_perimeter_rejected(self):
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_FONTI"; self.d["perimetro"] = None
+        self.has("BLOCCATO_DA_FONTI con perimetro null")
+
+    def test_partial_without_requirement_results_rejected(self):
+        self._only_conflict()
+        self.has("richiede almeno un risultato")
+
     def test_bloccato_da_dati_with_null_perimeter_ok(self):
-        self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
+        self._only_conflict(); self.d["outcome"] = "BLOCCATO_DA_DATI"; self.d["perimetro"] = None
         self.ok()
 
     def test_bloccato_da_dati_rejected_when_data_complete(self):
         d = self._complete_doc(); d["outcome"] = "BLOCCATO_DA_DATI"; d["outcome_reason"] = "motivo"
-        self.assertTrue(any("BLOCCATO_DA_DATI richiede" in e for e in vz.validate(d)))
+        self.assertTrue(any("incompatibile con risultati registrati" in e for e in vz.validate(d)))
 
     def test_no_data_scenario_single_missing_requirement(self):
         d = {"committente": None, "perimetro": None, "data_riferimento": None, "review_status": "PROPOSTA",

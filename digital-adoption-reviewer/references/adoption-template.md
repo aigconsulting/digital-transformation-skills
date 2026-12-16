@@ -10,11 +10,12 @@
 | Titolo e categoria | `utenti_attivi`, `processi_migrati`, `formazione`, `altro` |
 | Definizione | Come si conta (numeratore/denominatore se rilevante), oppure `null` |
 | Valore e unità | Numero >= 0 con unità, oppure `null` se non fornito; mai segnaposto né `0` inventato |
-| Periodo | `{"from","to"}` con precisione `AAAA`, `AAAA-MM` o `AAAA-MM-GG`, oppure `null`; `null` con un valore solo se `DICHIARATO` o `DA_CONFERMARE` (cifra senza periodo, esclusa da baseline e variazioni) |
+| Totale di riferimento | `denominator_value`: il totale indicato dalla fonte insieme alla cifra («38 su 40 abilitati»), stessa unità; nessuna percentuale calcolata |
+| Periodo o data | `period` `{"from","to"}` con precisione `AAAA`, `AAAA-MM` o `AAAA-MM-GG`, oppure `as_of` (data scritta nella fonte per un conteggio cumulativo, ad esempio la chiusura del registro); entrambi `null` con un valore solo se `DICHIARATO` o `DA_CONFERMARE` (cifra senza periodo, esclusa da baseline e variazioni) |
 | Fonte | Da dove proviene il valore, oppure `null` |
 | Stato | VERIFICATO, DICHIARATO, DA_CONFERMARE, NON_VERIFICABILE, CONFLITTO_FONTI, IPOTESI, MANCANTE, NON_APPLICABILE |
-| Evidenze | Fonte, data, tipo, `examined` true/false |
-| Riferimento dichiarazione | `declared_ref` (messaggio o documento citato, data), per DICHIARATO |
+| Evidenze | Fonte, data del documento, tipo, `examined` true/false (testo incollato o allegato, esaminato e datato: true), `reported_value` e `reported_unit` per la cifra riportata da ciascuna fonte |
+| Riferimento dichiarazione | `declared_ref` (messaggio o documento citato, data del messaggio, `third_party` true per ciò che l'utente riferisce di altre persone), per DICHIARATO |
 | Baseline | `baseline_ref` solo se omogenea (stessa categoria e unità, periodo precedente), altrimenti `null` |
 | Risoluzione | Dato o fonte che risolverebbe lo stato (tutti gli stati tranne VERIFICATO e NON_APPLICABILE) |
 
@@ -26,4 +27,8 @@
 
 **Decisioni pendenti**: scelte che spettano al committente (approvazione, fonte primaria dei dati, responsabile, budget).
 
-**Esito**: COMPLETO, PARZIALE, BLOCCATO_DA_DATI, BLOCCATO_DA_FONTI, con `outcome_reason` se non COMPLETO. Seguire con l'esito del validatore (`digital-adoption-reviewer/scripts/validate_adoption.py`, dalla radice del repo).
+**Richieste rifiutate** (`refused_requests`, anche vuoto): richiesta come posta dall'utente, categoria, motivo, cosa la skill offre al suo posto.
+
+**Domande all'utente** (`questions`): al massimo 3, in ordine di importanza.
+
+**Esito**: COMPLETO, PARZIALE, BLOCCATO_DA_DATI, BLOCCATO_DA_FONTI, con la precedenza del contratto comune e `outcome_reason` se non COMPLETO. Seguire con l'esito del validatore (`digital-adoption-reviewer/scripts/validate_adoption.py`, dalla radice del repo).

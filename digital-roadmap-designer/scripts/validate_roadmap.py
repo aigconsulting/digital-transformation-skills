@@ -6,62 +6,36 @@ Controlla la forma e le regole di non-invenzione; NON giudica la qualità delle
 priorità o dei benefici, che richiede revisione umana.
 Vocabolario di stati: skills-core 0.4.0.
 """
-import json, math, re, sys
+import json, pathlib, re, sys
 
-STATUSES = ["VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-            "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE"]
-OUTCOMES = ["COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from digital_common import (  # noqa: E402  (copia identica di scripts/digital_common.py)
+    STATUSES, OUTCOMES, INCOMPLETE, SOURCE_OBSTACLES, DATE, PLACEHOLDERS,
+    fmt as _fmt, is_num as _is_num, is_placeholder as _is_placeholder, real_text as _real_text,
+    text_or_null as _text_or_null, ref_ok, forbidden, third_party, check_evidence, check_status,
+    check_text_figures, check_header, check_refused_and_questions, check_outcome_precedence, check_outcome_reason,
+    check_review,
+)
+
 ROADMAP_STATUSES = ["PROPOSTA", "DECISIONE_APPROVATA"]
-# Stati che non richiedono il dato o la fonte che li risolverebbe (regola del vocabolario)
 # Stati per cui acceptance_criteria e verification possono essere null (iniziativa non descritta dall'utente)
 NULLABLE_PLAN_STATUSES = {"MANCANTE", "DICHIARATO"}
-NO_RESOLUTION = {"VERIFICATO", "NON_APPLICABILE", "DECISIONE_APPROVATA"}
-DATE = re.compile(r"^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$")
+# Iniziative che non sono un risultato della roadmap (lacune o fonti da risolvere)
+NOT_PLANNED = {"MANCANTE", "NON_VERIFICABILE", "CONFLITTO_FONTI", "NON_APPLICABILE"}
+# Lacune che impediscono COMPLETO (oltre a evidenze non esaminate e dichiarazioni di terzi)
+COMPLETE_BLOCKERS = INCOMPLETE | {"IPOTESI"}
 FULL_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-PLACEHOLDERS = {"", "tbd", "tba", "n/d", "nd", "n.d.", "na", "n/a", "?", "??", "-", "--", "xxx",
-                "da definire", "da decidere", "non definito", "non noto", "ignoto", "todo", "null", "none"}
+# Alternativa «non intervenire» (template): non fare, rinviare o mantenere lo stato attuale
+NO_ACTION = re.compile(r"\bnon\s+(intervenire|introdurre|procedere|avviare|fare|adottare|realizzare|sostituire|attivare)"
+                       r"|\bmantenere\b|\brinvi\w*|\bstato attuale\b|\bstatus quo\b", re.IGNORECASE)
+# Date nel titolo («settembre 2027», «2027-03»): vanno in evidence.reported_date o nei campi data
+MONTHS = r"(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)"
+DATE_IN_TEXT = re.compile(rf"\b{MONTHS}\s+\d{{4}}\b|\b\d{{4}}-\d{{2}}(-\d{{2}})?\b|\b\d{{1,2}}/\d{{1,2}}/\d{{2,4}}\b",
+                          re.IGNORECASE)
 FORBIDDEN_KEYS = {"garanzia_esito", "garanzia_risultato", "guaranteed_outcome", "success_guarantee",
                   "roi_garantito", "guaranteed_roi", "risultato_garantito", "conformita_attestata",
                   "conformita", "compliance_attested", "attested_compliance", "certificazione",
                   "certificato", "certified", "conforme", "compliant"}
-
-
-def _fmt(values):
-    return ", ".join(values)
-
-
-def _is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-
-
-def _is_placeholder(v):
-    return isinstance(v, str) and v.strip().lower() in PLACEHOLDERS
-
-
-def _text_or_null(errs, tag, name, v):
-    """Campo testuale che l'utente può non fornire: null ammesso, mai placeholder."""
-    if v is None:
-        return
-    if not isinstance(v, str) or _is_placeholder(v):
-        errs.append(f"{tag}: {name} deve essere un testo reale oppure null (mai placeholder come 'TBD' o 'da definire')")
-
-
-def _forbidden(node, path=""):
-    out = []
-    if isinstance(node, dict):
-        for k, v in node.items():
-            if str(k).strip().lower() in FORBIDDEN_KEYS:
-                out.append(f"{path}{k}")
-            out += _forbidden(v, f"{path}{k}.")
-    elif isinstance(node, list):
-        for i, v in enumerate(node):
-            out += _forbidden(v, f"{path}{i}.")
-    return out
-
-
-def _decision_ok(ref):
-    return (isinstance(ref, dict) and isinstance(ref.get("reference"), str) and ref["reference"].strip()
-            and not _is_placeholder(ref["reference"]) and DATE.match(str(ref.get("date", ""))))
 
 
 def _cycles(graph):
@@ -84,19 +58,12 @@ def _cycles(graph):
 
 def validate(doc):
     errs = []
-    for k in _forbidden(doc):
+    for k in forbidden(doc, FORBIDDEN_KEYS):
         errs.append(f"chiave vietata '{k}': nessuna garanzia di esito né conformità attestata")
-    _text_or_null(errs, "perimetro", "perimetro", doc.get("perimetro"))
+    check_header(errs, doc)
     perimeter_unknown = doc.get("perimetro") is None
-
-    rstatus = doc.get("roadmap_status")
-    if rstatus not in ROADMAP_STATUSES:
-        errs.append(f"roadmap_status non valido {rstatus!r}: ammessi {_fmt(ROADMAP_STATUSES)} "
-                    "(la roadmap è PROPOSTA finché non c'è una decisione approvata)")
-    if rstatus == "DECISIONE_APPROVATA" and not _decision_ok(doc.get("decision_ref")):
-        errs.append("roadmap_status DECISIONE_APPROVATA richiede decision_ref con reference e date (AAAA, AAAA-MM o AAAA-MM-GG)")
-    if rstatus == "PROPOSTA" and not doc.get("pending_decisions"):
-        errs.append("roadmap PROPOSTA: pending_decisions deve elencare almeno la decisione di approvazione")
+    refused = check_refused_and_questions(errs, doc)
+    rstatus = check_review(errs, doc, key="roadmap_status", label="roadmap")
 
     crit = doc.get("criteria")
     crit_approved = False
@@ -104,27 +71,29 @@ def validate(doc):
         errs.append("criteria.approved: dichiarare true/false se i criteri di priorità sono approvati")
     else:
         crit_approved = crit["approved"]
-        if crit_approved and (not crit.get("source") or _is_placeholder(crit.get("source"))):
+        if crit_approved and not _real_text(crit.get("source")):
             errs.append("criteria: criteri approvati richiedono source (chi li ha approvati e dove)")
+        _text_or_null(errs, "criteria", "description", crit.get("description"))
 
     outcome = doc.get("outcome")
-    if outcome not in OUTCOMES:
-        errs.append(f"outcome non valido {outcome!r}: ammessi {_fmt(OUTCOMES)}")
-    elif outcome != "COMPLETO":
-        r = doc.get("outcome_reason")
-        if not isinstance(r, str) or _is_placeholder(r):
-            errs.append(f"outcome {outcome}: outcome_reason richiesto (motivo dell'esito non COMPLETO)")
-    elif perimeter_unknown:
+    check_outcome_reason(errs, doc, outcome)
+    if outcome == "COMPLETO" and perimeter_unknown:
         errs.append("outcome COMPLETO incompatibile con perimetro ignoto (perimetro null): usare PARZIALE o BLOCCATO_DA_DATI")
 
     items = doc.get("initiatives")
-    if not isinstance(items, list) or not items:
-        return errs + ["initiatives: elenco non vuoto richiesto"]
+    if not isinstance(items, list):
+        return errs + ["initiatives: elenco richiesto"]
+    if not items:
+        # scheda minima per una richiesta rifiutata senza altri dati: nessuna iniziativa fittizia
+        if not refused or outcome != "BLOCCATO_DA_DATI":
+            errs.append("initiatives: elenco non vuoto richiesto (vuoto solo nella scheda minima di una richiesta rifiutata: "
+                        "refused_requests non vuoto e outcome BLOCCATO_DA_DATI)")
+        return errs
     ids = set()
     for it in items:
         if isinstance(it, dict) and it.get("id") and it["id"] not in ids:
             ids.add(it["id"])
-    seen, graph, full_dates = set(), {}, {}
+    seen, graph, full_dates, status_items = set(), {}, {}, []
     for it in items:
         if not isinstance(it, dict):
             errs.append("initiatives: ogni elemento deve essere un oggetto")
@@ -134,26 +103,18 @@ def validate(doc):
         if not iid or iid in seen:
             errs.append(f"{tag}: id mancante o duplicato")
         seen.add(iid)
-        st = it.get("status")
-        if st not in STATUSES:
-            errs.append(f"{tag}: status non valido {st!r}: ammessi {_fmt(STATUSES)}")
-        if not it.get("title"):
+        if not _real_text(it.get("title")):
             errs.append(f"{tag}: title mancante")
-        if outcome == "COMPLETO" and st == "MANCANTE":
-            errs.append(f"{tag}: outcome COMPLETO incompatibile con elementi MANCANTE")
-        ev = it.get("evidence") or []
-        for e in ev:
-            if not isinstance(e, dict) or not e.get("source") or not DATE.match(str(e.get("date", ""))):
-                errs.append(f"{tag}: ogni evidenza richiede source e date (AAAA, AAAA-MM o AAAA-MM-GG)")
-        if st == "VERIFICATO" and not ev:
-            errs.append(f"{tag}: status VERIFICATO senza evidenze datate (usare DICHIARATO, DA_CONFERMARE o MANCANTE)")
-        if st == "DECISIONE_APPROVATA" and not _decision_ok(it.get("decision_ref")):
-            errs.append(f"{tag}: DECISIONE_APPROVATA richiede decision_ref con reference e date; senza decisione approvata dall'utente lo stato è PROPOSTA")
-        if st == "NON_APPLICABILE" and not it.get("reason"):
-            errs.append(f"{tag}: NON_APPLICABILE richiede reason (motivazione)")
-        if st in STATUSES and st not in NO_RESOLUTION and not it.get("resolution"):
-            errs.append(f"{tag}: status {st} richiede resolution (il dato o la fonte che lo risolverebbe)")
-
+        check_text_figures(errs, tag, "title", it.get("title"))
+        if isinstance(it.get("title"), str):
+            m = DATE_IN_TEXT.search(it["title"])
+            if m:
+                errs.append(f"{tag}: title contiene una data ('{m.group(0)}'): le date riportate dalle fonti vanno in "
+                            "evidence.reported_date, quelle concordate in start_date, end_date o milestone")
+        ev = check_evidence(errs, tag, it.get("evidence") or [])
+        st = check_status(errs, tag, it, ev, STATUSES)
+        if st is not None:
+            status_items.append((tag, st, it, ev))
         # priorità
         pr = it.get("priority")
         if pr is not None:
@@ -216,8 +177,14 @@ def validate(doc):
                 errs.append(f"{tag}: verifica mancante (null ammesso solo per stato {_fmt(sorted(NULLABLE_PLAN_STATUSES))})")
         elif not isinstance(ver, str) or _is_placeholder(ver):
             errs.append(f"{tag}: verification deve essere un testo reale oppure null (mai segnaposto)")
-        if not isinstance(it.get("alternatives", []), list):
-            errs.append(f"{tag}: alternatives deve essere un elenco")
+        alts = it.get("alternatives", [])
+        if not isinstance(alts, list) or any(not _real_text(a) for a in alts):
+            errs.append(f"{tag}: alternatives deve essere un elenco di testi reali")
+            alts = []
+        described = st == "PROPOSTA" or (st == "DICHIARATO" and ac is not None)
+        if described and not any(NO_ACTION.search(a) for a in alts):
+            errs.append(f"{tag}: un'iniziativa {st} descritta richiede tra le alternatives quella di non intervenire "
+                        "(ad esempio «Non intervenire: mantenere lo stato attuale»), come prevede il template")
 
         deps = it.get("dependencies")
         if not isinstance(deps, list):
@@ -253,6 +220,35 @@ def validate(doc):
             s, e = full_dates.get((it.get("id"), "start_date")), full_dates.get((d, "end_date"))
             if s and e and s < e:
                 errs.append(f"{it.get('id')}: start_date {s} precede la fine di {d} ({e}) da cui dipende")
+
+    # perimetro mancante: decisione pendente, non un'iniziativa, se esistono altre iniziative
+    if len(items) > 1:
+        for tag, st, it, _ev in status_items:
+            if st == "MANCANTE" and "perimetro" in str(it.get("title", "")).lower():
+                errs.append(f"{tag}: il perimetro mancante va in pending_decisions e outcome_reason, non come iniziativa "
+                            "MANCANTE accanto ad altre iniziative")
+
+    # precedenza degli esiti (contratto comune)
+    planned = [t for t, st, _it, _ev in status_items if st not in NOT_PLANNED]
+    unexamined = [t for t, _st, _it, ev in status_items if any(not e["examined"] for e in ev)]
+    obstacle = any(st in SOURCE_OBSTACLES for _t, st, _it, _ev in status_items) or bool(unexamined)
+    if outcome in OUTCOMES:
+        check_outcome_precedence(errs, outcome, bool(planned), obstacle, perimeter_unknown,
+                                 "iniziative con stato diverso da " + _fmt(sorted(NOT_PLANNED)))
+    if outcome == "COMPLETO":
+        if not crit_approved:
+            errs.append("outcome COMPLETO richiede criteri di priorità approvati (criteria.approved true)")
+        bad = [f"{t} ({st})" for t, st, _it, _ev in status_items if st in COMPLETE_BLOCKERS]
+        if bad:
+            errs.append(f"outcome COMPLETO incompatibile con elementi {_fmt(sorted(COMPLETE_BLOCKERS))}: {_fmt(bad)}")
+        if unexamined:
+            errs.append(f"outcome COMPLETO incompatibile con documenti citati e non esaminati (examined false): {_fmt(unexamined)}")
+        tp = [t for t, _st, it, _ev in status_items if third_party(it)]
+        if tp:
+            errs.append(f"outcome COMPLETO incompatibile con dichiarazioni di terzi riportate dall'utente: {_fmt(tp)}")
+        nop = [t for t, st, it, _ev in status_items if st != "NON_APPLICABILE" and it.get("priority") is None]
+        if nop:
+            errs.append(f"outcome COMPLETO richiede la priorità di ogni iniziativa applicabile: {_fmt(nop)}")
     return errs
 
 

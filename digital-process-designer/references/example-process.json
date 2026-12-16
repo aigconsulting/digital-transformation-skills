@@ -8,6 +8,8 @@
   "outcome": "PARZIALE",
   "outcome_reason": "Un passo AS-IS è da confermare, il tasso di errori di trascrizione manca, due fonti discordano sul volume mensile e il target non è fissato",
   "pending_decisions": ["Approvazione della scheda e dei requisiti TO-BE proposti", "Fonte primaria per il volume mensile di ordini", "Definizione del target di tempo di registrazione dopo la conferma della baseline"],
+  "refused_requests": [],
+  "questions": ["Quale fonte fa fede per il numero di ordini registrati al mese: l'export del gestionale o il report mensile?", "Chi approva l'ordine prima dell'invio al fornitore, e con quali regole?"],
   "processes": [
     {"id": "PRC-01", "title": "Richiesta e registrazione degli ordini di acquisto delle materie prime", "status": "VERIFICATO",
      "evidence": [{"source": "Procedura operativa acquisti (sintetica)", "date": "2026-09-15", "type": "documento", "examined": true}],
@@ -39,7 +41,7 @@
   "kpis": [
     {"id": "KPI-01", "title": "Tempo medio fra firma del modulo e registrazione dell'ordine", "category": "tempo_ciclo", "process_ref": "PRC-01", "step_ref": "STP-02",
      "definition": "Giorni lavorativi fra la firma della richiesta e la registrazione nel gestionale", "numerator": null, "denominator": null,
-     "value": 2, "unit": "giorni lavorativi", "period": {"from": "2026-09", "to": "2026-11"}, "source": "Stima del responsabile acquisti (sintetica)",
+     "value": 2, "unit": "giorni lavorativi", "period": {"from": "2026-09", "to": "2026-11"}, "sample_size": null, "source": "Stima del responsabile acquisti (sintetica)",
      "status": "DICHIARATO", "evidence": [],
      "declared_ref": {"reference": "Messaggio del responsabile acquisti del 2026-11-27 (sintetico)", "date": "2026-11-27"},
      "resolution": "Rilevazione su un campione di ordini con date di firma e di registrazione"},
