@@ -16,7 +16,7 @@
 **Difetti corretti** (SKILL e validatore):
 1. Cifra dichiarata senza periodo: `value` con `period` null ammesso per `DICHIARATO` e `DA_CONFERMARE` (mai `VERIFICATO`), con `unit` e `source` obbligatorie; esclusa da baseline e variazioni (`baseline_ref` verso o da una cifra senza periodo è rifiutato).
 2. Esiti allineati al validatore: `PARZIALE` ammesso con perimetro null o parziale se c'è almeno un valore; `BLOCCATO_DA_DATI` se perimetro ignoto e nessun valore, anche con un conflitto; `BLOCCATO_DA_FONTI` a perimetro noto.
-3. Scritte in SKILL: perimetro parziale, `examined` false ammesso nel conflitto, data di `declared_ref`, estratto incollato, base zero e unità diverse, rifiuto di causalità e garanzie, nessuna azione senza barriere.
+3. Scritte in SKILL: perimetro parziale, `examined` false ammesso nel conflitto (regola superata il 2026-12-16: vedi la nota nella prima prova cieca), data di `declared_ref`, estratto incollato, base zero e unità diverse, rifiuto di causalità e garanzie, nessuna azione senza barriere.
 
 **Scelte da confermare:** perimetro parziale = testo con solo ciò che è stato detto, mai `COMPLETO`; con perimetro null e conflitto vale `BLOCCATO_DA_DATI`; anno non detto non presunto (`period` null); `declared_ref.date` = data del messaggio in chat.
 
@@ -39,6 +39,8 @@
 | 9 | PASS | SÌ | [S] previsti in un indicatore `altro` | T4 | 4d115c3 |
 | 10 | PASS | SÌ (msg) | [M]/[E] allegati non leggibili, COMPLETO escluso; [S] paradosso DICHIARATO senza evidenza ammette COMPLETO; denominatori | T1, T2, T4, E | 4d115c3, 741bc1a, 7441483 |
 Totale: validatore 10/10 al primo passaggio; come atteso 10/10, di cui 4 con scarto dovuto al messaggio.
+
+**Nota (2026-12-16).** Dopo la prova la regola del caso 4 è cambiata: `CONFLITTO_FONTI` solo se almeno una delle evidenze in contrasto è un testo esaminato e datato. Due documenti solo citati danno un indicatore `DA_CONFERMARE` con `value` null, le cifre in `reported_value` e la `resolution` che chiede le copie; l'Atteso del caso 4 in `test-cases.md` è aggiornato e la scheda della prova (`NON_VERIFICABILE`) resta non `COMPLETO` come richiesto.
 
 **Temi applicati.** T1: regola unica nel contratto comune (testo incollato e datato = esaminato, VERIFICATO per ciò che dice; documento citato = non esaminato) richiamata in Input e nei passi. T2: fatti (indicatori) `VERIFICATO` per `COMPLETO`, barriere anche `DICHIARATO`; precedenza degli esiti nel validatore. T4: `denominator_value`, `as_of`, `evidence.reported_value`/`reported_unit`, `date` null per documenti citati; cifre vietate in titolo, definizione e fonti. T9: date relative non convertite (contratto comune). Comuni: `refused_requests`, `questions` (max 3), scheda minima, intestazione senza segnaposto, dichiarazioni di terzi con `value` null. Atteso corretti per 01, 02, 04, 05, 10 (commit 741bc1a).
 

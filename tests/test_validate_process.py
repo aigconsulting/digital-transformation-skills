@@ -228,6 +228,26 @@ class Validator(unittest.TestCase):
         k = self.kpi("KPI-03"); k["value"] = 40; k["unit"] = "ordini"; k["source"] = "x"; k["period"] = {"from": "2026-11", "to": "2026-11"}
         self.has("CONFLITTO_FONTI richiede value null")
 
+    # CONFLITTO_FONTI solo con almeno un testo esaminato (decisione del 2026-12-16)
+    def test_conflict_examined_plus_cited_ok(self):
+        ev = self.kpi("KPI-03")["evidence"]
+        ev[1]["examined"] = False; ev[1]["date"] = None   # secondo documento solo citato
+        self.ok()
+
+    def test_conflict_two_cited_rejected(self):
+        for e in self.kpi("KPI-03")["evidence"]:
+            e["examined"] = False; e["date"] = None
+        self.has("almeno una delle evidenze documentali in contrasto sia un testo esaminato")
+
+    def test_two_cited_as_da_confermare_ok(self):
+        it = self.kpi("KPI-03"); it["status"] = "DA_CONFERMARE"
+        for n, e in enumerate(it["evidence"]):
+            e["examined"] = False; e["date"] = None
+            e["reported_value"] = 10 + n; e["reported_unit"] = "ordini"
+        it["resolution"] = "Copie dei due documenti, con data, per confrontare le cifre"
+        self.assertIsNone(it["value"])
+        self.ok()
+
     # resolution / reason
     def test_resolution_required(self):
         self.kpi("KPI-02")["resolution"] = ""

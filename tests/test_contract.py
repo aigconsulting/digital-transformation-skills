@@ -112,5 +112,22 @@ class Contract(unittest.TestCase):
             self.assertTrue(any("contiene una cifra" in e for e in mod.validate(d)), skill)
 
 
+    def test_conflict_requires_one_examined_text(self):
+        # decisione del 2026-12-16: CONFLITTO_FONTI solo se almeno una delle evidenze in contrasto è un testo esaminato
+        import importlib.util as iu
+        spec = iu.spec_from_file_location("dc", ROOT / "scripts" / "digital_common.py")
+        dc = iu.module_from_spec(spec); spec.loader.exec_module(dc)
+        def run(st, examined):
+            ev = [{"source": "Registro A", "date": "2026-10-01" if examined[0] else None, "type": "documento", "examined": examined[0]},
+                  {"source": "Report B", "date": "2026-11-01" if examined[1] else None, "type": "report", "examined": examined[1]}]
+            errs = []
+            dc.check_status(errs, "X", {"status": st, "value": None, "resolution": "Copie dei documenti"},
+                            dc.check_evidence(errs, "X", ev), dc.STATUSES)
+            return errs
+        self.assertEqual(run("CONFLITTO_FONTI", (True, True)), [])
+        self.assertEqual(run("CONFLITTO_FONTI", (True, False)), [])
+        self.assertTrue(any("testo esaminato" in e for e in run("CONFLITTO_FONTI", (False, False))))
+        self.assertEqual(run("DA_CONFERMARE", (False, False)), [])
+
 if __name__ == "__main__":
     unittest.main()

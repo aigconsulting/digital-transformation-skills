@@ -185,6 +185,26 @@ class Validator(unittest.TestCase):
         r = self.req("REQ-04"); r["value"] = 5; r["unit"] = "anni"; r["source"] = "x"
         self.has("CONFLITTO_FONTI richiede value null")
 
+    # CONFLITTO_FONTI solo con almeno un testo esaminato (decisione del 2026-12-16)
+    def test_conflict_examined_plus_cited_ok(self):
+        ev = self.req("REQ-04")["evidence"]
+        ev[1]["examined"] = False; ev[1]["date"] = None   # secondo documento solo citato
+        self.ok()
+
+    def test_conflict_two_cited_rejected(self):
+        for e in self.req("REQ-04")["evidence"]:
+            e["examined"] = False; e["date"] = None
+        self.has("almeno una delle evidenze documentali in contrasto sia un testo esaminato")
+
+    def test_two_cited_as_da_confermare_ok(self):
+        it = self.req("REQ-04"); it["status"] = "DA_CONFERMARE"
+        for n, e in enumerate(it["evidence"]):
+            e["examined"] = False; e["date"] = None
+            e["reported_value"] = 10 + n; e["reported_unit"] = "anni"
+        it["resolution"] = "Copie dei due documenti, con data, per confrontare le cifre"
+        self.assertIsNone(it["value"])
+        self.ok()
+
     # resolution / reason
     def test_resolution_required(self):
         self.req("REQ-03")["resolution"] = ""

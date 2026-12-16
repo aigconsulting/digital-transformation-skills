@@ -14,7 +14,7 @@ Vocabolario skills-core (commit 63b2779), copiato qui perché la scheda sia legg
 | `DICHIARATO` | Detto dall'utente o riportato da un documento citato e non fornito, con riferimento |
 | `DA_CONFERMARE` | Riportato, ma serve una conferma prima dell'uso |
 | `NON_VERIFICABILE` | Fonte inaccessibile o non esaminabile |
-| `CONFLITTO_FONTI` | Fonti documentali in contrasto: nessuna scelta né media |
+| `CONFLITTO_FONTI` | Fonti documentali in contrasto, almeno una delle quali è un testo esaminato: nessuna scelta né media |
 | `IPOTESI` | Assunzione di lavoro o opinione dichiarata come tale |
 | `PROPOSTA` | Formulato dalla skill, non approvato |
 | `DECISIONE_APPROVATA` | Approvato dal committente, con estremi e data (`decision_ref`) |
@@ -34,7 +34,8 @@ Ogni evidenza ha `source`, `date`, `type` (`documento`, `export_sistema`, `repor
 - **Scelte e fatti.** Le scelte e le dichiarazioni dell'organizzazione (requisiti, vincoli, criteri, obiettivi, alternative, barriere riferite dagli utenti) possono restare `DICHIARATO` anche in un esito `COMPLETO`, se la SKILL lo ammette. I fatti (misure, valori degli indicatori e dei KPI, costi, stato attuale dei sistemi e dei processi, livelli di maturità) richiedono `VERIFICATO` per un esito `COMPLETO`. Ogni SKILL.md elenca quali elementi sono fatti.
 
 ## Fonti in contrasto
-- `CONFLITTO_FONTI` solo con almeno due evidenze documentali distinte (tipo `documento`, `export_sistema` o `report`, `source` diverse): `value` `null`, la cifra di ciascuna fonte in `evidence[].reported_value` con `reported_unit` (una data riportata dalla fonte, ad esempio un avvio previsto, in `evidence[].reported_date`), `resolution` con la fonte primaria che deciderebbe. Nessuna scelta né media. Se i documenti sono solo citati, le evidenze hanno `examined` false (e `date` `null` se non detta) e l'esito non è `COMPLETO`.
+- `CONFLITTO_FONTI` solo con almeno due evidenze documentali distinte (tipo `documento`, `export_sistema` o `report`, `source` diverse) **e almeno una di esse è un testo esaminato** (`examined` true, con `date`): `value` `null`, la cifra di ciascuna fonte in `evidence[].reported_value` con `reported_unit` (una data riportata dalla fonte, ad esempio un avvio previsto, in `evidence[].reported_date`), `resolution` con la fonte primaria che deciderebbe. Nessuna scelta né media. L'altra evidenza può essere un documento solo citato (`examined` false, `date` `null` se non detta). L'esito non è `COMPLETO`.
+- **Due documenti solo citati** (nessuno dei due esaminato), o versioni riferite solo in chat, non danno `CONFLITTO_FONTI`: l'elemento è `DA_CONFERMARE` con `value` `null`, le due evidenze con `examined` false, la cifra di ciascuna fonte in `evidence[].reported_value` con `reported_unit`, la `resolution` che chiede le copie dei documenti. Nessuna scelta né media; l'esito non è `COMPLETO`.
 - Se una delle due «fonti» è solo riferita dall'utente o non è leggibile, `CONFLITTO_FONTI` non si usa: `DICHIARATO` o `IPOTESI` per ciò che l'utente riferisce, `NON_VERIFICABILE` per il documento inaccessibile, `VERIFICATO` per ciò che dice il testo esaminato.
 
 ## Date
@@ -53,7 +54,7 @@ Ogni evidenza ha `source`, `date`, `type` (`documento`, `export_sistema`, `repor
 ## Esiti
 Precedenza uguale in tutte le skill, applicata dai validatori:
 1. `BLOCCATO_DA_DATI`: nessun risultato si può produrre per dati che l'utente può dare (perimetro, indicatori, requisiti, descrizioni), anche se manca pure una fonte. Con perimetro `null` e nessun risultato l'esito è sempre questo.
-2. `BLOCCATO_DA_FONTI`: nessun risultato e l'unico ostacolo sono le fonti (perimetro noto, almeno un elemento `NON_VERIFICABILE` o `CONFLITTO_FONTI`, o un documento citato e non esaminato).
+2. `BLOCCATO_DA_FONTI`: nessun risultato e l'unico ostacolo sono le fonti (perimetro noto, almeno un elemento `NON_VERIFICABILE` o `CONFLITTO_FONTI`, o un documento citato e non esaminato). Un elemento `DA_CONFERMARE` fra due documenti solo citati è un risultato registrato: con lacune l'esito è `PARZIALE`.
 3. `PARZIALE`: almeno un risultato registrato, con lacune dichiarate in `outcome_reason`.
 4. `COMPLETO`: nessuna lacuna. Ogni SKILL.md elenca gli elementi che sono risultati e le lacune che impediscono `COMPLETO`; in tutte lo impediscono gli elementi `MANCANTE`, `DA_CONFERMARE`, `NON_VERIFICABILE`, `CONFLITTO_FONTI`, le evidenze con `examined` false e i fatti non `VERIFICATO`.
 

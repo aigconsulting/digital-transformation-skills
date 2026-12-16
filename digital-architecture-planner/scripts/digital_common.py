@@ -179,11 +179,16 @@ def check_status(errs, tag, it, good_ev, allowed):
     if st == "DA_CONFERMARE" and not (ref_ok(it.get("declared_ref")) or good_ev):
         errs.append(f"{tag}: DA_CONFERMARE richiede declared_ref oppure una evidenza datata")
     if st == "CONFLITTO_FONTI":
-        docs = {e["source"].strip().lower() for e in good_ev if e["type"] in DOCUMENTARY}
+        doc_ev = [e for e in good_ev if e["type"] in DOCUMENTARY]
+        docs = {e["source"].strip().lower() for e in doc_ev}
         if len(docs) < 2:
             errs.append(f"{tag}: CONFLITTO_FONTI richiede almeno due evidenze documentali distinte (type documento, export_sistema o report, source diverse); "
                         "una sola fonte o una dichiarazione non sono un conflitto: se una delle due fonti è solo riferita dall'utente, "
                         "DICHIARATO o IPOTESI per ciò che riferisce e NON_VERIFICABILE per il documento")
+        elif not any(e["examined"] and e.get("date") is not None for e in doc_ev):
+            errs.append(f"{tag}: CONFLITTO_FONTI richiede che almeno una delle evidenze documentali in contrasto sia un testo esaminato "
+                        "(examined true, con date); due documenti solo citati non sono un conflitto registrabile: "
+                        "DA_CONFERMARE con value null, la cifra di ciascuna fonte in evidence.reported_value e la resolution che chiede le copie")
         if it.get("value") is not None:
             errs.append(f"{tag}: CONFLITTO_FONTI richiede value null (non si sceglie una delle due fonti; la cifra di ciascuna va in evidence.reported_value)")
     if st == "NON_APPLICABILE" and not real_text(it.get("reason")):
@@ -271,7 +276,7 @@ def check_outcome_precedence(errs, outcome, has_result, source_obstacle, perimet
 
     BLOCCATO_DA_DATI: nessun risultato, per dati che l'utente può dare; BLOCCATO_DA_FONTI: nessun risultato e l'unico
     ostacolo sono le fonti (perimetro noto, almeno un elemento NON_VERIFICABILE o CONFLITTO_FONTI o un documento citato
-    e non esaminato); PARZIALE: almeno un risultato, con lacune; COMPLETO: nessuna lacuna (regole della skill).
+    e non esaminato, anche in un elemento DA_CONFERMARE fra due documenti solo citati); PARZIALE: almeno un risultato, con lacune; COMPLETO: nessuna lacuna (regole della skill).
     """
     if outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI") and has_result:
         errs.append(f"outcome {outcome} incompatibile con risultati registrati ({result_label}): con almeno un risultato e lacune "
